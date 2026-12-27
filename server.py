@@ -250,6 +250,9 @@ def download(fid: str, db=Depends(connection), user=Depends(current)):
 
 @app.get("/memos/{uid}")
 @app.get("/archived")
+@app.get("/views")
+@app.get("/attachments")
+@app.get("/map")
 def notebook():
     return FileResponse(root / "build/index.html")
 

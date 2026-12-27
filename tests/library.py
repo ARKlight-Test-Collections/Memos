@@ -25,6 +25,11 @@ def library(browser, origin, width):
         page.locator(selector).click()
 
     rail("#create-view")
+    page.fill("#view-title", "Work")
+    page.fill("#view-filter", '"work" in tags')
+    page.get_by_role("button", name="Save", exact=True).last.click()
+    expect(page.locator("#view-title")).to_have_count(0)
+    if page.locator("#drawer").is_visible(): page.click("#drawer")
     page.get_by_role("button", name="Work", exact=True).click()
     expect(page.locator("article")).to_have_count(1)
     rail("#attachments")

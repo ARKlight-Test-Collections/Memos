@@ -197,3 +197,24 @@ article:hover .upload,.upload:focus-within{opacity:1}
 .memo-map .map-tile{position:absolute;width:256px;height:256px;max-width:none}
 .memo-map .map-pin{position:absolute;width:16px;height:16px;padding:0;transform:translate(-50%,-50%);border-radius:50%;background:var(--mu-primary);border:2px solid #fff}
 .map-zoom{position:absolute;top:8px;right:8px;display:flex;gap:4px}.map-credit{position:absolute;right:4px;bottom:2px;background:#fffc;color:#222}
+#page-nav:empty{display:none}#page-nav button{display:block;width:100%;text-align:left}
+#notebook[data-page=attachments] #sidebar>:not(#page-nav,.rail-top,.rail-nav,#view-menu,#account-menu,#storage),
+#notebook[data-page=map] #sidebar>:is(#tags,#tags-title,.activity){display:none}
+.page-empty{text-align:center;margin-top:120px;opacity:.6}.page-intro{opacity:.7}
+.view-form{border:var(--line);border-radius:8px;padding:16px}.view-form h2{font-size:14px;margin:0}
+.view-form label{display:block;margin-top:12px;font-weight:600}
+.view-form :is(input,textarea){display:block;box-sizing:border-box;width:100%;margin-top:6px;padding:8px 12px;border:var(--line);border-radius:8px;background:var(--mu-surface);font:inherit;color:inherit}
+.view-form textarea{min-height:100px;font-family:monospace}
+.form-actions{display:flex;justify-content:flex-end;gap:8px}.form-actions .primary{background:var(--mu-primary);color:var(--mu-surface)}
+#notebook[data-page=map] .memo-map{position:fixed;inset:0 0 0 272px;height:auto;border:0;border-radius:0}
+@media(max-width:767px){#notebook[data-page=map] .memo-map{inset:48px 0 0}}
+.map-empty{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);display:grid;text-align:center;gap:4px;padding:16px;border-radius:12px;background:var(--mu-surface);white-space:nowrap}
+#notebook[data-page=attachments] #sidebar>:has(#activity-title),#notebook[data-page=map] #sidebar>:has(#activity-title){display:none}
+#notebook[data-page=attachments] #views-toggle,#notebook[data-page=map] #views-toggle{font-size:0}
+#notebook[data-page=attachments] #attachments,#notebook[data-page=map] #map{width:auto;padding-right:8px}
+#notebook[data-page=attachments] #attachments::after{content:"Attachments";margin-left:6px}
+#notebook[data-page=map] #map::after{content:"Map";margin-left:6px}
+#page-nav button{padding:6px 8px;border-radius:8px}#page-nav button.active{background:var(--line-color,#8881)}
+.form-actions button{padding:6px 14px;border:var(--line);border-radius:8px}
+.memo-map{background:#8881}.view-form{margin-top:16px}
+#feed h1{font-size:18px;margin:0}

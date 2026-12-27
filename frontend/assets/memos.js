@@ -648,6 +648,15 @@ document.addEventListener("DOMContentLoaded", () => {
         Number(b.pinned) - Number(a.pinned) ||
         descending(a.createTime,b.createTime) || descending(a.uid,b.uid));
     const feed = $("feed");
+    const page = PAGES[location.pathname];
+    $("notebook").dataset.page = page ? page[0].toLowerCase() : "";
+    $("page-nav").replaceChildren();
+    for (const id of ["map","attachments"]) $(id).classList.toggle("active",location.pathname === "/"+id);
+    if (page) {
+      $("title").textContent = page[0];
+      $("composer").hidden = true;
+      return page[1](feed)?.catch(e => status(e.message));
+    }
     feed.replaceChildren();
     if (tag || day || query) feed.append(button("Clear filters · "+[tag && "#"+tag,day,query].filter(Boolean).join(" · ")+" ×",clear,"chip"));
     $("export").onclick = () => {
@@ -729,29 +738,6 @@ document.addEventListener("DOMContentLoaded", () => {
     render();
     $("title").textContent = view.title;
   }
-  $("create-view").onclick = async () => {
-    const title = prompt("View name")?.trim();
-    const filter = title && prompt('Filter, e.g. "work" in tags')?.trim();
-    if (!filter) return;
-    try { await api(viewsPath(),"POST",{title,filter}); await loadViews(); }
-    catch (e) { status(e.message); }
-  };
-  $("attachments").onclick = async () => {
-    try {
-      const {attachments} = await api("attachments");
-      navigate("/");
-      drawer(false);
-      $("composer").hidden = true;
-      $("title").textContent = "Attachments";
-      $("feed").replaceChildren(...attachments.map(f => {
-        const link = node("a",f.filename+" · "+Math.ceil(f.size/1024)+" KB","attachment-row");
-        link.href = "/api/files/"+f.id;
-        link.download = f.filename;
-        return link;
-      }));
-      if (!attachments.length) $("feed").append(node("p","No attachments"));
-    } catch (e) { status(e.message); }
-  };
   let tagTree = false;
   try { tagTree = localStorage.getItem("tag-view-as-tree") === "true"; } catch {}
   $("tag-options").onclick = () => {
@@ -760,16 +746,57 @@ document.addEventListener("DOMContentLoaded", () => {
     $("tag-options").setAttribute("aria-pressed", String(tagTree));
     render();
   };
-  $("map").onclick = async () => {
-    try {
-      const {locations} = await api("locations");
-      navigate("/");
-      drawer(false);
-      $("composer").hidden = true;
-      $("title").textContent = "Map";
-      drawMap(locations);
-    } catch (e) { status(e.message); }
-  };
+  $("create-view").onclick = () => navigate("/views");
+  $("attachments").onclick = () => navigate("/attachments");
+  $("map").onclick = () => navigate("/map");
+  const PAGES = {"/views":["Views",viewsPage],"/attachments":["Attachments",attachmentsPage],"/map":["Map",mapPage]};
+  function viewsPage(feed) {
+    const card = node("div","","view-form");
+    const title = node("input"), filter = node("textarea"), error = node("p","","form-error");
+    title.id = "view-title"; title.placeholder = "Pinned, Recent memos, Work";
+    filter.id = "view-filter"; filter.placeholder = 'pinned && tag in ["work"]';
+    const save = button("Save", async () => {
+      if (!title.value.trim() || !filter.value.trim()) return error.textContent = "Title and filter are required";
+      save.disabled = true;
+      try { await api(viewsPath(),"POST",{title:title.value.trim(),filter:filter.value.trim()}); await loadViews(); navigate("/"); }
+      catch (e) { error.textContent = e.message; save.disabled = false; }
+    }, "primary");
+    const actions = node("div","","form-actions");
+    actions.append(button("Cancel", () => navigate("/")), save);
+    const label = (text,input) => { const l = node("label",text); l.append(input); return l; };
+    card.append(node("h2","Create view"), node("p","Name the view and define the memo filter expression it should apply."),
+      label("Title",title), label("Filter",filter), error, actions);
+    feed.replaceChildren(node("h1","Views"), node("p","Create reusable views with fields, operators and tag matching.","page-intro"), card);
+  }
+  let kind = "All";
+  const KINDS = {All:()=>true, Media:n=>/\.(png|jpe?g|gif|webp|svg|mp4|webm|mov)$/i.test(n),
+    Audio:n=>/\.(mp3|wav|ogg|m4a|flac)$/i.test(n)};
+  KINDS.Documents = n => !KINDS.Media(n) && !KINDS.Audio(n);
+  async function attachmentsPage(feed) {
+    feed.replaceChildren();
+    const {attachments} = await api("attachments");
+    if (location.pathname !== "/attachments") return;
+    const shown = attachments.filter(f => KINDS[kind](f.filename));
+    feed.replaceChildren(...shown.map(f => {
+      const link = node("a",f.filename+" · "+Math.ceil(f.size/1024)+" KB","attachment-row");
+      link.href = "/api/files/"+f.id;
+      link.download = f.filename;
+      return link;
+    }));
+    if (!shown.length) feed.append(node("p","No attachments yet","page-empty"));
+    $("page-nav").replaceChildren(node("p","Attachments","rail-label"), ...Object.keys(KINDS).map(k =>
+      button(k, () => { kind = k; drawer(false); render(); }, k === kind ? "active" : "")));
+  }
+  async function mapPage() {
+    const {locations} = await api("locations");
+    if (location.pathname !== "/map") return;
+    drawMap(locations);
+    if (!locations.length) {
+      const empty = node("div","","map-empty");
+      empty.append(node("strong","No memos with a location yet"), node("span","Add a location to a memo to see it here."));
+      document.querySelector(".memo-map").append(empty);
+    }
+  }
   // Static Web Mercator tiles: no library, so the Trusted Types policy stays strict.
   function drawMap(points, zoom) {
     const world = (p, z) => {
@@ -791,6 +818,7 @@ document.addEventListener("DOMContentLoaded", () => {
       for (let y = Math.max(0,Math.floor(top/256)); y < count && y*256 < top+h; y++) {
         const tile = node("img","","map-tile");
         tile.alt = "";
+        tile.onerror = () => tile.remove();
         tile.referrerPolicy = "origin";
         tile.src = `https://tile.openstreetmap.org/${zoom}/${(x%count+count)%count}/${y}.png`;
         place(tile,x*256,y*256);

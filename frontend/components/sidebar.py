@@ -14,6 +14,7 @@ def sidebar():
                   Button("", id="find", aria_label="Search"), class_name="rail-nav"),
         Container(Button("Timeline", id="all-notes"), Button("Archived", id="archive"),
                   id="view-menu", class_name="flyout"),
+        Container(id="page-nav"),
         activity(),
         Text("Views", class_name="rail-label"),
         Container(id="views"),

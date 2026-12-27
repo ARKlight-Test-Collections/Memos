@@ -34,7 +34,7 @@ def MemoEditor(inline=False):
     controls.append(Button("Save", id=prefix + "save", class_name="save"))
     return Container(
         *notices,
-        Textarea(id=prefix + "editor", class_name="memo-input",
+        Textarea(id=prefix + "editor", class_name="memo-input", rows=1,
                  aria_label="Edit memo" if inline else "Memo content",
                  placeholder=EDITOR_HINT),
         Container(
@@ -42,6 +42,9 @@ def MemoEditor(inline=False):
             Button("Remove link", type="button"),
             class_name="link-panel", role="dialog", aria_label="Link", aria_hidden="true",
         ),
-        Container(*controls, class_name="memo-tools"),
+        Container(Button("", class_name="add-tool", aria_label="Formatting"),
+                  Button("Only me", class_name="privacy", title="Private notebook", disabled=True),
+                  Container(*controls[:6], class_name="format-tools"),
+                  *controls[6:], class_name="memo-tools"),
         id="inline-editor" if inline else "composer",
     )

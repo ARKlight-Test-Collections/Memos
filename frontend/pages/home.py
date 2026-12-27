@@ -1,6 +1,5 @@
 # include <stdlib.ARKlight>
 
-from components.activity import activity
 from components.account import account_form
 from components.memo import delete_dialog, memo_templates
 from components.sidebar import sidebar
@@ -16,13 +15,14 @@ def home():
         Container(
             sidebar(),
             timeline(),
-            activity(),
+            Button("", id="shade", aria_label="Close navigation"),
             id="notebook",
         ),
         delete_dialog(),
         memo_templates(),
         Container(id="notifications", role="status", class_name="memo-toast"),
         title=TITLE,
-        links=[{"rel":"stylesheet","href":"/assets/memos.css"}],
+        links=[{"rel":"icon","href":"/assets/favicon.svg"},
+               {"rel":"stylesheet","href":"/assets/memos.css"}],
         scripts=[{"src":"/assets/memos.js"}],
     )

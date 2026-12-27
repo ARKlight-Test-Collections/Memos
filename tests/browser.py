@@ -23,6 +23,10 @@ def notebook(browser, origin, width):
     expect(page.locator(".empty")).to_be_visible()
     first = page.locator("article").first
 
+    def open_rail():
+        if page.locator("#drawer").is_visible():
+            page.click("#drawer")
+
     def action(label):
         first.get_by_role("button", name="More").click()
         page.get_by_role("menuitem", name=label, exact=True).click()
@@ -36,6 +40,8 @@ def notebook(browser, origin, width):
             expect(first.get_by_role("img", name="Pinned")).to_be_visible()
     page.reload()
     expect(first).to_contain_text("First")
+    open_rail()
+    page.click("#find")
     page.fill("#search", "Second")
     expect(page.locator("article")).to_have_count(1)
     page.click("#clear-search")
@@ -44,10 +50,13 @@ def notebook(browser, origin, width):
     expect(first).to_contain_text("Second")
     action("Archive")
     expect(page.locator("article")).to_have_count(1)
+    open_rail()
+    page.click("#views-toggle")
     page.click("#archive")
     expect(first).to_contain_text("Second")
     action("Restore")
     expect(page.locator(".empty")).to_be_visible()
+    open_rail()
     page.click("#home")
     action("Delete")
     expect(page.locator("#cancel-delete")).to_be_focused()
@@ -58,6 +67,8 @@ def notebook(browser, origin, width):
     expect(page.locator("article")).to_have_count(1)
     page.reload()
     expect(first).to_contain_text("First")
+    open_rail()
+    page.click("#storage")
     page.click("#logout")
     expect(page.locator("#auth")).to_be_visible()
     assert not errors, errors

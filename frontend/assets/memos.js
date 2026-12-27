@@ -13,6 +13,50 @@ document.addEventListener("DOMContentLoaded", () => {
   form.hidden = true;
   document.body.classList.add("session-ready");
 
+  const systemDark = matchMedia("(prefers-color-scheme: dark)");
+  function theme(mode) {
+    document.documentElement.dataset.theme = mode === "system" ? (systemDark.matches ? "dark" : "light") : mode;
+    document.querySelectorAll(".themes button").forEach(b => b.setAttribute("aria-pressed", b.id === mode));
+    localStorage.setItem("notebook-theme", mode);
+  }
+  theme(localStorage.getItem("notebook-theme") || "system");
+  systemDark.onchange = () => { if ($("system").ariaPressed === "true") theme("system"); };
+  document.querySelectorAll(".themes button").forEach(b => b.onclick = () => theme(b.id));
+  $("reveal").onclick = () => {
+    password.type = password.type === "password" ? "text" : "password";
+    $("reveal").ariaLabel = password.type === "password" ? "Show password" : "Hide password";
+  };
+  const rail = $("sidebar");
+  function drawer(open) {
+    rail.classList.toggle("open", open);
+    $("drawer").setAttribute("aria-expanded", open);
+    if (open) $("home").focus();
+  }
+  $("drawer").onclick = () => drawer(true);
+  $("shade").onclick = () => drawer(false);
+  $("title").onclick = () => navigate("/");
+  $("compose").onclick = () => {navigate("/"); editor.focus();};
+  $("all-notes").onclick = () => navigate("/");
+  $("calendar").onclick = () => { $("insights").hidden = !$("insights").hidden; };
+  $("find").onclick = () => {
+    drawer(false);
+    $("search-box").classList.add("open");
+    search.focus();
+  };
+  search.onblur = () => { if (!search.value) $("search-box").classList.remove("open"); };
+  for (const [id,menu] of [["views-toggle","view-menu"],["storage","account-menu"]]) {
+    $(id).onclick = () => $(menu).classList.toggle("open");
+    document.addEventListener("click", e => {
+      if (!$(id).contains(e.target)) $(menu).classList.remove("open");
+    });
+  }
+  document.addEventListener("keydown", e => {
+    if (e.key !== "Escape") return;
+    document.querySelectorAll(".flyout.open,.format-tools.open").forEach(el => el.classList.remove("open"));
+    if (rail.classList.contains("open")) {drawer(false); $("drawer").focus();}
+    if (e.target === search) { resetFilters(); search.blur(); render(); }
+  });
+
   async function api(path, method="GET", body, note) {
     const headers = user && path !== "session" && path !== "signup" ? {"X-Account":String(user.id)} : {};
     if (note) headers["If-Match"] = '"' + note.revision + '"';
@@ -41,7 +85,7 @@ document.addEventListener("DOMContentLoaded", () => {
     user = account;
     form.hidden = true;
     $("notebook").hidden = false;
-    $("storage").textContent = user.username + " · Private";
+    $("storage").textContent = user.username;
     status("Loading…");
     const rows = [];
     for (const state of ["NORMAL","ARCHIVED"]) {
@@ -207,6 +251,14 @@ document.addEventListener("DOMContentLoaded", () => {
       if (!isEdit || conflict.hidden) writeDraft(isEdit ? original : null,input.value);
     };
     input.oninput = changed;
+    const tools = container.querySelector(".format-tools");
+    container.querySelector(".add-tool").onclick = () => tools.classList.toggle("open");
+    document.addEventListener("click", e => {
+      if (!container.querySelector(".add-tool").contains(e.target)) tools.classList.remove("open");
+    });
+    input.onselect = () => tools.classList.toggle("selected", input.selectionStart !== input.selectionEnd);
+    input.onblur = () => tools.classList.remove("selected");
+    tools.onmousedown = e => e.preventDefault();
     function replaceSelection(from, to, text) {
       input.focus();
       input.setSelectionRange(from, to);
@@ -494,8 +546,10 @@ document.addEventListener("DOMContentLoaded", () => {
     const item = clone("article");
     const link = item.querySelector(".timestamp");
     link.href = "/"+n.name;
-    link.textContent = new Date(n.time).toLocaleString(undefined, archived ? undefined :
-      {month:"short",day:"numeric",year:"numeric",hour:"numeric",minute:"2-digit"});
+    const minutes = Math.floor((Date.now() - n.time) / 60000);
+    link.title = new Date(n.time).toLocaleString();
+    link.textContent = minutes < 1 ? "now" : minutes < 60 ? minutes + "m" : new Date(n.time).toLocaleDateString();
+    if (n.id === newest) link.after(node("span","New","new-badge"));
     item.querySelector(".pinned-mark").hidden = !n.pinned || editing === n.id || (archived && !detail);
     if (editing === n.id) {
       item.querySelector("header").hidden = true;
@@ -525,6 +579,10 @@ document.addEventListener("DOMContentLoaded", () => {
     return item;
   }
   const dateKey = time => new Date(time).toDateString();
+  const month = new Date();
+  month.setDate(1);
+  $("prev").onclick = () => {month.setMonth(month.getMonth()-1); render();};
+  $("next").onclick = () => {month.setMonth(month.getMonth()+1); render();};
   function activity(list) {
     const counts = new Map();
     for (const n of list) {
@@ -533,18 +591,26 @@ document.addEventListener("DOMContentLoaded", () => {
     }
     const grid = $("activity");
     grid.replaceChildren();
-    for (let i=83; i>=0; i--) {
-      const date = new Date();
-      date.setDate(date.getDate()-i);
+    $("activity-title").textContent = month.toLocaleString("en",{month:"long",year:"numeric"});
+    const today = dateKey(new Date());
+    const date = new Date(month);
+    date.setDate(1-month.getDay());
+    do {
       const d = dateKey(date), count = counts.get(d) || 0;
-      const cell = button("", () => { day = day === d ? "" : d; render(); }, "level"+Math.min(count,3));
+      const cell = button(String(date.getDate()), () => {
+        day = day === d ? "" : d;
+        drawer(false);
+        render();
+      });
       cell.title = d + " · " + count + (count === 1 ? " memo" : " memos");
       cell.setAttribute("aria-label",cell.title);
       cell.disabled = !count;
-      if (day === d) cell.classList.add("selected");
+      cell.classList.toggle("outside",date.getMonth() !== month.getMonth());
+      cell.classList.toggle("today",d === today);
+      cell.classList.toggle("selected",day === d);
       grid.append(cell);
-    }
-    $("summary").textContent = list.length + (list.length === 1 ? " memo" : " memos") + " · Last 12 weeks shown";
+      date.setDate(date.getDate()+1);
+    } while (date.getMonth() === month.getMonth() || date.getDay() !== 0);
   }
   // Compare UTC strings to retain SQLite's sub-millisecond ordering.
   function descending(a,b) { return a === b ? 0 : a > b ? -1 : 1; }
@@ -553,13 +619,14 @@ document.addEventListener("DOMContentLoaded", () => {
     const counts = new Map();
     for (const n of list) for (const t of n.tags) counts.set(t,(counts.get(t)||0)+1);
     $("tags").replaceChildren();
-    if (!counts.size) $("tags").append(node("small","Add #tags to your memos"));
+    $("tags-title").hidden = !counts.size;
     for (const [t,count] of counts) {
-      const b = button("# "+t, () => filterTag(t), tag === t ? "active" : "");
+      const b = button(t, () => {drawer(false); filterTag(t); }, tag === t ? "active" : "");
       b.append(node("small",String(count)));
       $("tags").append(b);
     }
     $("title").textContent = detail ? "Memo" : archived ? "Archived" : "Home";
+    $("views-toggle").textContent = archived ? "Archived" : "Timeline";
     $("composer").hidden = archived;
     $("archive").classList.toggle("active",archived);
     $("home").classList.toggle("active",!archived);
@@ -586,6 +653,12 @@ document.addEventListener("DOMContentLoaded", () => {
       const empty = clone(".empty");
       empty.querySelector("strong").textContent = list.length ? "No matching memos" : archived ? "Nothing archived" : "Your notebook is empty";
       empty.querySelector("p").textContent = list.length ? "Try clearing your filters." : archived ? "Archived memos will appear here." : "Write your first memo above. Press Ctrl or ⌘ + Enter to save.";
+      if (!list.length && !archived) {
+        empty.replaceChildren("No memos yet · ", button("Welcome guide", () => {
+          empty.textContent = "Write your first memo above. Press Ctrl or ⌘ + Enter to save.";
+          editor.focus();
+        }));
+      }
       feed.append(empty);
     }
   }
@@ -598,6 +671,7 @@ document.addEventListener("DOMContentLoaded", () => {
   }
   function clear() { resetFilters(); render(); }
   function route() {
+    drawer(false);
     if (location.pathname !== "/") newest = null;
     if (editing && !busy) {
       editing = original = null;
@@ -620,7 +694,7 @@ document.addEventListener("DOMContentLoaded", () => {
   });
   api("session").then(start).catch(err=>{
     if (!user) form.hidden = false;
-    message.textContent = err.message;
+    message.textContent = err.message === "Sign in to continue" || !user ? "" : err.message;
     status(err.message);
   });
 });

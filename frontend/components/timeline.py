@@ -7,16 +7,17 @@ from content.site_content import SEARCH_HINT
 def timeline():
     return Container(
         Container(
-            Heading("Home", id="title"),
-            Container(
-                Input(id="search", type="search", placeholder=SEARCH_HINT,
-                      aria_label="Search memos", bind_value=Bind.model("searchText")),
-                Show(Predicate.truthy("searchTerm"),
-                     Button("×", id="clear-search", aria_label="Clear search",
-                            on_click=Action.reset("searchText"))),
-                id="search-box",
-            ),
+            Button("", id="drawer", aria_label="Open navigation"),
+            Button("Home", id="title"),
             id="top",
+        ),
+        Container(
+            Input(id="search", type="search", placeholder=SEARCH_HINT,
+                  aria_label="Search memos", bind_value=Bind.model("searchText")),
+            Show(Predicate.truthy("searchTerm"),
+                 Button("×", id="clear-search", aria_label="Clear search",
+                        on_click=Action.reset("searchText"))),
+            id="search-box",
         ),
         MemoEditor(),
         Text("", id="status", role="status"),

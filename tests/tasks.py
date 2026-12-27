@@ -55,6 +55,9 @@ def tasks(browser, origin, width):
         check_state(False, False, False)
         action("Archive")
         expect(card).to_have_count(0)
+        if page.locator("#drawer").is_visible():
+            page.click("#drawer")
+        page.click("#views-toggle")
         page.click("#archive")
         check_state(False, False, False)
         for box in boxes.all():

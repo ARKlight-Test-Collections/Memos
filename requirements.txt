@@ -1,0 +1,6 @@
+fastapi==0.168.5
+uvicorn==0.58.0
+argon2-cffi==25.1.0
+python-multipart==0.0.37
+markdown-it-py==4.4.0
+arklight==0.70.2

@@ -1,0 +1,626 @@
+document.addEventListener("DOMContentLoaded", () => {
+  const $ = id => document.getElementById(id);
+  const editor = $("editor"), search = $("search");
+  let notes = [], editing, tag = "", day = "", archived = false;
+  let detail = "", busy = false, user;
+  let newest = null;
+  const form = $("auth"), username = $("username"), password = $("password");
+  const login = $("login"), signup = $("signup"), message = $("auth-message");
+  const templates = $("memo-templates");
+  templates.remove();
+  const clone = selector => templates.querySelector(selector).cloneNode(true);
+  $("notebook").hidden = true;
+  form.hidden = true;
+  document.body.classList.add("session-ready");
+
+  async function api(path, method="GET", body, note) {
+    const headers = user && path !== "session" && path !== "signup" ? {"X-Account":String(user.id)} : {};
+    if (note) headers["If-Match"] = '"' + note.revision + '"';
+    if (body && !(body instanceof FormData)) {
+      headers["Content-Type"] = "application/json";
+      body = JSON.stringify(body);
+    }
+    const res = await fetch("/api/"+path,{method,headers,body});
+    if (res.status === 204) return;
+    const data = await res.json();
+    if (!res.ok) {
+      if (res.status === 401 && (method !== "POST" || path.startsWith("memos"))) {
+        form.hidden = false;
+        $("notebook").hidden = true;
+        message.textContent = "Sign in to continue";
+      }
+      throw Error(typeof data.detail === "string" ? data.detail : "Use a username of 3–40 letters, digits, dots, underscores or hyphens and a password of 8–256 characters.");
+    }
+    return data;
+  }
+  function normalize(n) {
+    return {...n,id:n.uid,time:Date.parse(n.createTime),archived:n.state==="ARCHIVED"};
+  }
+  async function start(account) {
+    if (user && user.id !== account.id) return location.reload();
+    user = account;
+    form.hidden = true;
+    $("notebook").hidden = false;
+    $("storage").textContent = user.username + " · Private";
+    status("Loading…");
+    const rows = [];
+    for (const state of ["NORMAL","ARCHIVED"]) {
+      let cursor = "";
+      do {
+        const page = await api("memos?limit=200&state="+state+(cursor?"&cursor="+cursor:""));
+        rows.push(...page.items.map(normalize));
+        cursor = page.nextCursor;
+      } while (cursor);
+    }
+    notes = rows;
+    editor.value = readDraft(null)?.text ?? "";
+    status("");
+    route();
+  }
+  form.onsubmit = async e => {
+    e.preventDefault();
+    login.disabled = signup.disabled = true;
+    try {
+      const account = await api(e.submitter === signup ? "signup":"session","POST",
+        {username:username.value,password:password.value});
+      password.value = "";
+      await start(account);
+    } catch(err) { message.textContent = err.message; status(err.message); }
+    finally { login.disabled = signup.disabled = false; }
+  };
+  $("logout").onclick = async () => {
+    try { await api("session","DELETE"); location.replace("/"); }
+    catch(err) { status(err.message); }
+  };
+  async function mutate(note, body, method="PATCH", suffix="") {
+    if (busy) return;
+    busy = editor.readOnly = $("save").disabled = true;
+    try {
+      const saved = await api(note ? note.name+suffix : "memos",method,body,note);
+      if (method === "DELETE") writeDraft(note);
+      notes = notes.filter(n=>n.id !== note?.id);
+      if (saved) notes.unshift(normalize(saved));
+      if (!note && saved) newest = saved.uid;
+      if (note?.id === newest && (!saved || body?.content !== undefined || saved.state !== note.state)) newest = null;
+      status("");
+      const moved = saved && note && saved.state !== note.state;
+      if (detail && detail === note?.id && (moved || !saved)) {
+        navigate((saved ? saved.state === "ARCHIVED" : archived) ? "/archived" : "/");
+      } else render();
+      if (moved) notify(saved.state === "ARCHIVED" ? "Archived" : "Restored");
+      return true;
+    } catch(err) { status(err.message); }
+    finally { busy = editor.readOnly = $("save").disabled = false; }
+  }
+  function update(note, changes) {
+    if (editing === note.id) return status("Finish your current edit first.");
+    return mutate(note,changes);
+  }
+  function node(type, text, cls) {
+    const element = document.createElement(type);
+    if (text) element.textContent = text;
+    if (cls) element.className = cls;
+    return element;
+  }
+  function button(label, action, cls) {
+    const b = node("button", label, cls);
+    b.onclick = action;
+    return b;
+  }
+  function status(text) { $("status").textContent = text; }
+  function filterTag(value) {
+    tag = tag === value ? "" : value;
+    render();
+  }
+  // The API supplies a Markdown element tree. Keep text out of HTML sinks.
+  function appendBlocks(parent, blocks, memo) {
+    for (const block of blocks) {
+      if (typeof block === "string") {
+        parent.append(block);
+        continue;
+      }
+      const [name, attrs, children] = block;
+      const element = node(name);
+      for (const [key,value] of Object.entries(attrs)) element.setAttribute(key,value);
+      appendBlocks(element, children, memo);
+      if (element.matches("a.chip")) {
+        element.onclick = event => {
+          event.preventDefault();
+          filterTag(element.textContent.slice(1));
+        };
+      } else if (element.matches("input[data-task]")) {
+        const index = Number(element.dataset.task);
+        element.disabled = memo.archived;
+        element.setAttribute("aria-label","Task "+(index+1));
+        element.onchange = async () => {
+          const checked = element.checked;
+          element.disabled = true;
+          if (!await mutate(memo,{index,checked},"PATCH","/tasks")) {
+            element.checked = !checked;
+            element.disabled = memo.archived;
+          }
+        };
+      }
+      parent.append(element);
+    }
+  }
+
+  const inline = templates.querySelector("#inline-editor");
+  const field = inline.querySelector("textarea");
+  const conflict = inline.querySelector("#draft-conflict");
+  const commit = inline.querySelector("#edit-save");
+  let original;
+
+  function keyFor(note) {
+    return "memos.draft.v1:" + user.id + ":" + (note ? "edit:"+note.id : "new:home");
+  }
+  function readDraft(note) {
+    try {
+      const draft = JSON.parse(localStorage.getItem(keyFor(note)));
+      return typeof draft?.text === "string" ? draft : null;
+    } catch { status("Could not recover the saved draft."); return null; }
+  }
+  // Memos serializes a final paragraph terminator outside the editable text.
+  const editorText = note => (note?.content ?? "").replace(/\n$/, "");
+  function writeDraft(note, text) {
+    if (!user) return;
+    try {
+      const key = keyFor(note);
+      if (text === undefined || text === editorText(note)) localStorage.removeItem(key);
+      else localStorage.setItem(key,JSON.stringify({text, updated:note?.updateTime}));
+    } catch { status("Part of this draft may be lost. Save it before leaving this page."); }
+  }
+  function closeEdit() {
+    writeDraft(original);
+    editing = original = null;
+    inline.remove();
+    field.value = "";
+    render();
+  }
+  function edit(note) {
+    if (busy) return;
+    if (editing === note.id) return field.focus();
+    const saved = readDraft(note);
+    editing = note.id;
+    original = note;
+    field.value = saved?.text ?? editorText(note);
+    conflict.hidden = !saved || saved.updated === note.updateTime;
+    commit.disabled = !conflict.hidden;
+    render();
+    field.focus();
+  }
+  inline.querySelector("#cancel-edit").onclick = () => {
+    if (!busy) closeEdit();
+  };
+  function resolveConflict(useCurrent) {
+    if (useCurrent) field.value = editorText(original);
+    conflict.hidden = true;
+    commit.disabled = false;
+    writeDraft(original,field.value);
+    field.focus();
+  }
+  inline.querySelector("#keep-draft").onclick = () => resolveConflict(false);
+  inline.querySelector("#use-current").onclick = () => resolveConflict(true);
+
+  function wireEditor(container, input, submit, isEdit) {
+    const changed = () => {
+      if (!isEdit || conflict.hidden) writeDraft(isEdit ? original : null,input.value);
+    };
+    input.oninput = changed;
+    function replaceSelection(from, to, text) {
+      input.focus();
+      input.setSelectionRange(from, to);
+      // setRangeText alone bypasses the textarea's native undo history.
+      if (!document.execCommand?.("insertText", false, text)) {
+        input.setRangeText(text, from, to, "end");
+        changed();
+      }
+    }
+    async function save() {
+      if (busy || submit.disabled || (isEdit && !original)) return;
+      if (!input.value.trim()) return status("Write something before saving.");
+      const content = input.value + "\n";
+      input.readOnly = true;
+      try {
+        if (!await mutate(isEdit ? original : null,{content},isEdit ? "PATCH":"POST")) return;
+        if (isEdit) closeEdit();
+        else {
+          writeDraft(null);
+          editor.value = "";
+          if (detail) navigate("/");
+          else clear();
+          editor.focus();
+        }
+      } finally { input.readOnly = false; }
+    }
+    submit.onclick = save;
+    const panel = container.querySelector(".link-panel");
+    const url = panel.querySelector("input"), unlink = panel.querySelector("button");
+    panel.onfocusout = e => {
+      if (!panel.contains(e.relatedTarget)) panel.ariaHidden = "true";
+    };
+    function openLink(start, end, direction) {
+      // Restrict changes to a simple inline link at the selection, never an image.
+      const links = /(?<!!)\[([^\[\]\n]+)\]\(([^()\s]+)\)/g;
+      let current;
+      for (const match of input.value.matchAll(links)) {
+        if (match.index > start) break;
+        if (start >= match.index + 1 && end <= match.index + 1 + match[1].length) {
+          current = match;
+          break;
+        }
+      }
+      if (!current && start === end) return input.focus();
+      const label = current ? current[1] : input.value.slice(start,end);
+      const from = current ? current.index : start;
+      const to = current ? from + current[0].length : end;
+      url.value = current ? current[2] : "";
+      unlink.hidden = !current;
+      panel.ariaHidden = "false";
+      url.focus();
+      url.select();
+      function finish(href) {
+        panel.ariaHidden = "true";
+        input.focus();
+        if (href === null || (!current && !href)) return;
+        const dest = href.replaceAll("(", "%28").replaceAll(")", "%29").replaceAll(" ", "%20");
+        replaceSelection(from, to, dest ? "[" + label + "](" + dest + ")" : label);
+        const offset = from + (dest ? 1 : 0);
+        input.setSelectionRange(offset,offset + label.length,direction);
+      }
+      unlink.onclick = () => finish("");
+      panel.onkeydown = e => {
+        if (e.isComposing) return;
+        if (e.key === "Escape") finish(null);
+        else if (e.key === "Enter" && e.target === url) finish(url.value.trim());
+        else return;
+        e.preventDefault();
+      };
+    }
+    function listMarker(line) {
+      const match = /^( *)(?:(\d{1,9})\. |[-+*] (\[[ xX]\] )?)/.exec(line);
+      if (!match) return null;
+      const [prefix, indent, number, task] = match;
+      const marker = number ? number + ". " : "- ";
+      return {
+        prefix, indent, marker, task,
+        first: number ? "1. " : task ? "- [ ] " : "- ",
+        next: number ? (Number(number) + 1) + ". " : task ? "- [ ] " : "- ",
+        contentIndent: indent + " ".repeat(marker.length),
+      };
+    }
+    function listKey(tab, shift) {
+      const {value, selectionStart:start, selectionEnd:end} = input;
+      if (value.slice(start,end).includes("\n")) return false;
+      const from = value.slice(0,start).lastIndexOf("\n") + 1;
+      const line = value.slice(from,start);
+      let item = listMarker(line);
+      const continuation = !item;
+      if (!item && (tab || !line.startsWith("  "))) return false;
+      const previous = value.slice(0,from);
+      let fence = "";
+      for (const match of previous.matchAll(/^ *(\x60{3,}|~{3,})(.*)$/gm)) {
+        if (!fence) fence = match[1];
+        else if (match[1].startsWith(fence) && !match[2].trim()) fence = "";
+      }
+      if (fence) {
+        if (tab) return false;
+        replaceSelection(start,end,"\n");
+        return true;
+      }
+      function ancestor(limit) {
+        let pos = previous.length - 1;
+        while (pos > 0) {
+          const left = previous.lastIndexOf("\n",pos - 1) + 1;
+          const row = previous.slice(left,pos);
+          const marker = listMarker(row);
+          if (marker && marker.indent.length <= limit) return marker;
+          if (!row.trim() || (!marker && !row.startsWith("  "))) break;
+          pos = left - 1;
+        }
+        return null;
+      }
+      if (continuation) {
+        item = ancestor(line.length);
+        if (!item || !line.startsWith(item.contentIndent)) return false;
+      }
+      const {prefix, indent, marker, task} = item;
+      const text = line.slice(prefix.length);
+      const empty = !continuation && !text.trim() && (end === value.length || value[end] === "\n");
+      if (tab || (empty && !shift && indent)) {
+        const out = shift || !tab;
+        const parent = ancestor(indent.length - (out ? 1 : 0));
+        if (!parent || (!out && parent.indent !== indent)) return false;
+        const next = out ? parent.indent + parent.next : parent.contentIndent + item.first;
+        const updated = task && next.endsWith("[ ] ") ? next.slice(0,-4) + task : next;
+        replaceSelection(from,from + prefix.length,updated);
+        const delta = updated.length - prefix.length;
+        input.setSelectionRange(start + delta,end + delta);
+        return true;
+      }
+      if (empty && !shift) {
+        replaceSelection(from,end,from ? "\n" : "");
+        return true;
+      }
+      const normalized = indent + marker + (task || "");
+      const rewrite = !continuation && normalized !== prefix;
+      const next = shift ? item.contentIndent : indent + item.next;
+      replaceSelection(rewrite ? from : start,end,(rewrite ? normalized + text : "") + "\n" + next);
+      return true;
+    }
+    input.onkeydown = e => {
+      if (e.isComposing || input.readOnly) return;
+      if (!(e.metaKey || e.ctrlKey)) {
+        if ((e.key === "Enter" || e.key === "Tab") && !e.altKey) {
+          if (listKey(e.key === "Tab", e.shiftKey)) {
+            e.preventDefault();
+            return;
+          }
+          if (e.shiftKey || e.key === "Tab") return;
+          e.preventDefault();
+          replaceSelection(input.selectionStart, input.selectionEnd, "\n\n");
+        }
+        return;
+      }
+      if (e.key === "Enter") {
+        e.preventDefault();
+        if (!e.repeat) save();
+      } else if (!e.altKey) {
+        const shortcut = (e.metaKey ? "Meta+" : "Control+") + (e.shiftKey ? "Shift+" : "") + e.key.toUpperCase();
+        const action = container.querySelector('[aria-keyshortcuts~="' + CSS.escape(shortcut) + '"]');
+        if (!action) return;
+        e.preventDefault();
+        if (!e.repeat) action.click();
+      }
+    };
+    for (const action of container.querySelectorAll("[aria-keyshortcuts], .tag")) {
+      action.onclick = () => {
+        if (input.readOnly) return;
+        const mark = action.value || "#";
+        const start = input.selectionStart, end = input.selectionEnd;
+        const direction = input.selectionDirection;
+        if (action.matches(".link-tool")) return openLink(start,end,direction);
+        const selected = input.value.slice(start,end);
+        const before = input.value.slice(0,start), after = input.value.slice(end);
+        let depth = 0;
+        while (before[before.length - depth - 1] === mark[0] && after[depth] === mark[0]) depth++;
+        const remove = mark === "*" ? depth % 2 === 1 : mark !== "#" && depth >= mark.length;
+        const prefix = mark === "#" && /\S$/.test(before) ? " #" : mark;
+        const offset = remove ? -mark.length : prefix.length;
+        const body = mark === "#" ? selected : remove
+          ? selected.replaceAll(mark + "\n\n" + mark, "\n\n")
+          : selected.replaceAll("\n\n", mark + "\n\n" + mark);
+        if (remove) replaceSelection(start - mark.length, end + mark.length, body);
+        else replaceSelection(start, end, prefix + body + (mark === "#" ? "" : mark));
+        input.setSelectionRange(start + offset, start + offset + body.length, direction);
+      };
+    }
+  }
+  wireEditor($("composer"),editor,$("save"),false);
+  wireEditor(inline,field,commit,true);
+  const toast = $("notifications");
+  let dismiss;
+  function notify(message) {
+    clearTimeout(dismiss);
+    toast.textContent = message;
+    dismiss = setTimeout(() => toast.textContent = "", 4000);
+  }
+
+  const dialog = $("delete-dialog");
+  const dismissDelete = $("cancel-delete"), remove = $("confirm-delete");
+  let pendingDelete;
+  dismissDelete.onclick = () => dialog.close();
+  dialog.oncancel = event => {
+    if (remove.disabled) event.preventDefault();
+  };
+  dialog.onclose = () => {
+    pendingDelete?.trigger.focus();
+    pendingDelete = null;
+  };
+  remove.onclick = async () => {
+    if (!pendingDelete || remove.disabled) return;
+    dismissDelete.disabled = remove.disabled = true;
+    dialog.setAttribute("aria-busy","true");
+    try {
+      if (await mutate(pendingDelete.note,undefined,"DELETE")) notify("Memo deleted");
+    } finally {
+      dialog.removeAttribute("aria-busy");
+      dismissDelete.disabled = remove.disabled = false;
+      dialog.close();
+    }
+  };
+  function confirmDelete(note, trigger) {
+    if (busy || pendingDelete) return;
+    if (editing === note.id) return status("Finish your current edit first.");
+    pendingDelete = {note,trigger};
+    dialog.showModal();
+  }
+
+  function actions(item,n) {
+    const trigger = item.querySelector(".more");
+    const menu = item.querySelector(".memo-menu");
+    menu.popover = "auto";
+    trigger.popoverTargetElement = menu;
+    function bind(selector, run) {
+      menu.querySelector(selector).onclick = () => {
+        menu.hidePopover();
+        run();
+      };
+    }
+    if (!n.archived && n.property.hasTaskList) {
+      const checked = n.property.hasIncompleteTasks;
+      menu.querySelector(checked ? ".uncheck-all" : ".check-all").remove();
+      bind(checked ? ".check-all" : ".uncheck-all", () => mutate(n,{checked},"PATCH","/tasks"));
+    } else menu.querySelectorAll(".check-all,.uncheck-all").forEach(el=>el.remove());
+    if (n.archived) {
+      menu.querySelectorAll(".edit,.edit-divider,.pin,.unpin,.archive").forEach(el=>el.remove());
+      bind(".restore", () => update(n,{state:"NORMAL"}));
+    } else {
+      menu.querySelector(".restore").remove();
+      menu.querySelector(n.pinned ? ".pin" : ".unpin").remove();
+      bind(".edit", () => edit(n));
+      bind(n.pinned ? ".unpin" : ".pin", () => update(n,{pinned:!n.pinned}));
+      bind(".archive", () => update(n,{state:"ARCHIVED"}));
+    }
+    bind(".danger", () => confirmDelete(n,trigger));
+    const entries = Array.from(menu.querySelectorAll("button"));
+    menu.ontoggle = e => {
+      trigger.setAttribute("aria-expanded",String(e.newState === "open"));
+      if (e.newState !== "open") return;
+      const rect = trigger.getBoundingClientRect();
+      menu.style.left = Math.max(8,rect.right-menu.offsetWidth)+"px";
+      menu.style.top = (rect.bottom+menu.offsetHeight+8 < innerHeight ?
+        rect.bottom+4 : Math.max(8,rect.top-menu.offsetHeight-4))+"px";
+      entries[0].focus({preventScroll:true});
+    };
+    trigger.onkeydown = e => {
+      if (e.key === "ArrowDown") {
+        e.preventDefault();
+        menu.showPopover();
+      }
+    };
+    menu.onkeydown = e => {
+      const i = entries.indexOf(document.activeElement);
+      const next = {ArrowDown:i+1,ArrowUp:i-1,Home:0,End:entries.length-1}[e.key];
+      if (next !== undefined) {
+        e.preventDefault();
+        entries[(next+entries.length)%entries.length].focus();
+      }
+      if (e.key === "Tab") menu.hidePopover();
+    };
+  }
+
+  function card(n) {
+    const item = clone("article");
+    const link = item.querySelector(".timestamp");
+    link.href = "/"+n.name;
+    link.textContent = new Date(n.time).toLocaleString(undefined, archived ? undefined :
+      {month:"short",day:"numeric",year:"numeric",hour:"numeric",minute:"2-digit"});
+    item.querySelector(".pinned-mark").hidden = !n.pinned || editing === n.id || (archived && !detail);
+    if (editing === n.id) {
+      item.querySelector("header").hidden = true;
+      item.querySelector(".body").hidden = true;
+      item.prepend(inline);
+    } else actions(item,n);
+    appendBlocks(item.querySelector(".body"),n.blocks,n);
+    const files = item.querySelector(".files");
+    for (const f of n.files) {
+      const a = node("a",f.filename);
+      a.href = "/api/files/"+f.id;
+      a.download = f.filename;
+      files.append(a);
+    }
+    const upload = item.querySelector(".upload");
+    if (n.archived || editing === n.id) upload.remove();
+    else {
+      const input = upload.querySelector("input");
+      upload.querySelector("button").onclick = () => input.click();
+      input.onchange = () => {
+        if (!input.files.length) return;
+        const data = new FormData();
+        data.append("file",input.files[0]);
+        mutate(n,data,"POST","/files");
+      };
+    }
+    return item;
+  }
+  const dateKey = time => new Date(time).toDateString();
+  function activity(list) {
+    const counts = new Map();
+    for (const n of list) {
+      const d = dateKey(n.time);
+      counts.set(d, (counts.get(d) || 0) + 1);
+    }
+    const grid = $("activity");
+    grid.replaceChildren();
+    for (let i=83; i>=0; i--) {
+      const date = new Date();
+      date.setDate(date.getDate()-i);
+      const d = dateKey(date), count = counts.get(d) || 0;
+      const cell = button("", () => { day = day === d ? "" : d; render(); }, "level"+Math.min(count,3));
+      cell.title = d + " · " + count + (count === 1 ? " memo" : " memos");
+      cell.setAttribute("aria-label",cell.title);
+      cell.disabled = !count;
+      if (day === d) cell.classList.add("selected");
+      grid.append(cell);
+    }
+    $("summary").textContent = list.length + (list.length === 1 ? " memo" : " memos") + " · Last 12 weeks shown";
+  }
+  // Compare UTC strings to retain SQLite's sub-millisecond ordering.
+  function descending(a,b) { return a === b ? 0 : a > b ? -1 : 1; }
+  function render() {
+    const list = notes.filter(n => n.archived === archived && (!detail || n.id===detail));
+    const counts = new Map();
+    for (const n of list) for (const t of n.tags) counts.set(t,(counts.get(t)||0)+1);
+    $("tags").replaceChildren();
+    if (!counts.size) $("tags").append(node("small","Add #tags to your memos"));
+    for (const [t,count] of counts) {
+      const b = button("# "+t, () => filterTag(t), tag === t ? "active" : "");
+      b.append(node("small",String(count)));
+      $("tags").append(b);
+    }
+    $("title").textContent = detail ? "Memo" : archived ? "Archived" : "Home";
+    $("composer").hidden = archived;
+    $("archive").classList.toggle("active",archived);
+    $("home").classList.toggle("active",!archived);
+    activity(list);
+    const query = search.value.trim().toLowerCase();
+    const visible = list.filter(n => (!tag || n.tags.includes(tag)) &&
+      (!day || dateKey(n.time) === day) && n.content.toLowerCase().includes(query))
+      .sort((a,b) => Number(b.id === newest) - Number(a.id === newest) ||
+        Number(b.pinned) - Number(a.pinned) ||
+        descending(a.createTime,b.createTime) || descending(a.uid,b.uid));
+    const feed = $("feed");
+    feed.replaceChildren();
+    if (tag || day || query) feed.append(button("Clear filters · "+[tag && "#"+tag,day,query].filter(Boolean).join(" · ")+" ×",clear,"chip"));
+    $("export").onclick = () => {
+      const a = node("a");
+      a.href = URL.createObjectURL(new Blob([visible.map(n=>n.content).join("\n\n---\n\n")],{type:"text/markdown"}));
+      a.download = "memos.md";
+      a.click();
+      setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+    };
+    if (detail && !list.length) return feed.append(node("p","Memo not found"));
+    for (const n of visible) feed.append(card(n));
+    if (!visible.length) {
+      const empty = clone(".empty");
+      empty.querySelector("strong").textContent = list.length ? "No matching memos" : archived ? "Nothing archived" : "Your notebook is empty";
+      empty.querySelector("p").textContent = list.length ? "Try clearing your filters." : archived ? "Archived memos will appear here." : "Write your first memo above. Press Ctrl or ⌘ + Enter to save.";
+      feed.append(empty);
+    }
+  }
+  function resetFilters() {
+    tag = day = "";
+    if (search.value) {
+      search.value = "";
+      search.dispatchEvent(new Event("input",{bubbles:true}));
+    }
+  }
+  function clear() { resetFilters(); render(); }
+  function route() {
+    if (location.pathname !== "/") newest = null;
+    if (editing && !busy) {
+      editing = original = null;
+      inline.remove();
+    }
+    detail = location.pathname.startsWith("/memos/") ? location.pathname.slice(7) : "";
+    archived = location.pathname === "/archived" || !!notes.find(n=>n.id===detail)?.archived;
+    clear();
+  }
+  function navigate(path) { history.pushState(null,"",path); route(); }
+  window.onpopstate = route;
+  $("home").onclick = () => navigate("/");
+  $("archive").onclick = () => navigate("/archived");
+  search.oninput = render;
+  $("search-box").addEventListener("click", event => {
+    if (event.target.closest("#clear-search")) requestAnimationFrame(() => {
+      render();
+      search.focus();
+    });
+  });
+  api("session").then(start).catch(err=>{
+    if (!user) form.hidden = false;
+    message.textContent = err.message;
+    status(err.message);
+  });
+});

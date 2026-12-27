@@ -1,0 +1,7 @@
+/build/
+/memos.sqlite*
+/node_modules/
+/.venv/
+__pycache__/
+*.xml
+!ChatGPT.xml

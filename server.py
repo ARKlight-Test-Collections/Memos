@@ -6,6 +6,7 @@ from typing import Literal
 from backend import auth, database, filters, instance, markdown, spaces, userdata, users
 from backend.auth import current
 from backend.database import connection
+from pydantic import BaseModel, Field
 from fastapi import Depends, FastAPI, HTTPException, Request, Response, UploadFile
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
@@ -202,6 +203,39 @@ def attach(uid: str, file: UploadFile, request: Request, db=Depends(connection),
         db.execute("UPDATE memos SET revision=revision+1,updateTime=? WHERE uid=? AND owner=?",
                    (now(), uid, user["id"]))
         return owned(db, uid, user)
+
+
+class Location(BaseModel):
+    latitude: float = Field(ge=-90, le=90)
+    longitude: float = Field(ge=-180, le=180)
+
+
+LOCATIONS = """CREATE TABLE IF NOT EXISTS locations(
+    memo TEXT PRIMARY KEY REFERENCES memos(uid) ON DELETE CASCADE, latitude REAL, longitude REAL)"""
+
+
+@app.put("/api/locations/{uid}", status_code=204)
+def set_location(uid: str, body: Location, db=Depends(connection), user=Depends(current)):
+    with db:
+        db.execute(LOCATIONS)
+        if not db.execute("SELECT 1 FROM memos WHERE uid=? AND owner=?", (uid, user["id"])).fetchone():
+            raise HTTPException(404, "Memo not found")
+        db.execute("INSERT OR REPLACE INTO locations VALUES (?,?,?)", (uid, body.latitude, body.longitude))
+
+
+@app.get("/api/locations")
+def locations(db=Depends(connection), user=Depends(current)):
+    db.execute(LOCATIONS)
+    rows = db.execute("""SELECT uid,content,latitude,longitude FROM locations
+                         JOIN memos ON memo=uid WHERE owner=?""", (user["id"],))
+    return {"locations": [dict(row) for row in rows]}
+
+
+@app.get("/api/attachments")
+def attachment_library(db=Depends(connection), user=Depends(current)):
+    rows = db.execute("""SELECT id,filename,memo,length(data) AS size FROM files
+                         JOIN memos ON memo=uid WHERE owner=? ORDER BY createTime DESC""", (user["id"],))
+    return {"attachments": [dict(row) for row in rows]}
 
 
 @app.get("/api/files/{fid}")

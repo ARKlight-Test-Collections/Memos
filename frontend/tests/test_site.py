@@ -20,7 +20,7 @@ class NotebookBuild(unittest.TestCase):
             for target in ("editor", "edit-editor"):
                 self.assertEqual(html.count(f'aria-controls="{target}"'), 6)
             self.assertEqual(html.count('aria-keyshortcuts="Control+K Meta+K"'), 2)
-            self.assertEqual(html.count('role="menuitem"'), 8)
+            self.assertEqual(html.count('role="menuitem"'), 9)
             self.assertNotIn("FORMAT_BUTTON", html)
             self.assertNotIn("MENU_ITEM", html)
             for name in ("sidebar", "editor", "save", "feed", "activity", "auth", "delete-dialog", "memo-templates"):

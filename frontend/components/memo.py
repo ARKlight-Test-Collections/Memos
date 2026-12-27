@@ -29,6 +29,7 @@ def action_menu():
             Button("Uncheck all tasks", class_name="uncheck-all", **MENU_ITEM),
             HorizontalRule(class_name="edit-divider"),
             Button("Pin", class_name="pin", **MENU_ITEM),
+            Button("Set location", class_name="locate", **MENU_ITEM),
             Button("Unpin", class_name="unpin", **MENU_ITEM),
             Button("Archive", class_name="archive", **MENU_ITEM),
             Button("Restore", class_name="restore", **MENU_ITEM),

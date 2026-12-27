@@ -84,6 +84,7 @@ document.addEventListener("DOMContentLoaded", () => {
     return {...n,id:n.uid,time:Date.parse(n.createTime),archived:n.state==="ARCHIVED"};
   }
   async function start(account) {
+    queueMicrotask(() => loadViews().catch(e => status(e.message)));
     if (user && user.id !== account.id) return location.reload();
     user = account;
     form.hidden = true;
@@ -518,6 +519,7 @@ document.addEventListener("DOMContentLoaded", () => {
       bind(".archive", () => update(n,{state:"ARCHIVED"}));
     }
     bind(".danger", () => confirmDelete(n,trigger));
+    bind(".locate", () => locate(n));
     const entries = Array.from(menu.querySelectorAll("button"));
     menu.ontoggle = e => {
       trigger.setAttribute("aria-expanded",String(e.newState === "open"));
@@ -623,9 +625,14 @@ document.addEventListener("DOMContentLoaded", () => {
     for (const n of list) for (const t of n.tags) counts.set(t,(counts.get(t)||0)+1);
     $("tags").replaceChildren();
     $("tags-title").hidden = !counts.size;
-    for (const [t,count] of counts) {
+    for (const [t,count] of tagTree ? [...counts].sort() : counts) {
       const b = button(t, () => {drawer(false); filterTag(t); }, tag === t ? "active" : "");
       b.append(node("small",String(count)));
+      if (tagTree) {
+        b.style.paddingLeft = 8 + 14 * (t.split("/").length - 1) + "px";
+        b.firstChild.textContent = t.split("/").pop();
+        b.title = t;
+      }
       $("tags").append(b);
     }
     $("title").textContent = detail ? "Memo" : archived ? "Archived" : "Home";
@@ -635,7 +642,7 @@ document.addEventListener("DOMContentLoaded", () => {
     $("home").classList.toggle("active",!archived);
     activity(list);
     const query = search.value.trim().toLowerCase();
-    const visible = list.filter(n => (!tag || n.tags.includes(tag)) &&
+    const visible = list.filter(n => (!viewIds || viewIds.has(n.uid)) && (!tag || n.tags.includes(tag)) &&
       (!day || dateKey(n.time) === day) && n.content.toLowerCase().includes(query))
       .sort((a,b) => Number(b.id === newest) - Number(a.id === newest) ||
         Number(b.pinned) - Number(a.pinned) ||
@@ -672,7 +679,7 @@ document.addEventListener("DOMContentLoaded", () => {
       search.dispatchEvent(new Event("input",{bubbles:true}));
     }
   }
-  function clear() { resetFilters(); render(); }
+  function clear() { viewIds = null; resetFilters(); render(); }
   function route() {
     drawer(false);
     if (location.pathname !== "/") newest = null;
@@ -695,6 +702,116 @@ document.addEventListener("DOMContentLoaded", () => {
       search.focus();
     });
   });
+  let viewIds = null;
+  const viewsPath = () => "users/" + encodeURIComponent(user.username) + "/views";
+  async function loadViews() {
+    const {memoViews} = await api(viewsPath());
+    $("views").replaceChildren(...memoViews.map(view => {
+      const row = node("div","","view-row");
+      const remove = button("×", () => confirm("Delete view “"+view.title+"”?") &&
+        api("users/"+view.name.slice(6),"DELETE").then(() => { clear(); return loadViews(); }).catch(e => status(e.message)));
+      remove.ariaLabel = "Delete view " + view.title;
+      row.append(button(view.title, () => openView(view).catch(e => status(e.message))), remove);
+      return row;
+    }));
+  }
+  async function openView(view) {
+    const ids = new Set();
+    let token = "";
+    do {
+      const page = await api("memos?limit=100&filter="+encodeURIComponent(view.filter)+
+        (token ? "&cursor="+encodeURIComponent(token) : ""));
+      page.items.forEach(m => ids.add(m.uid));
+      token = page.nextCursor;
+    } while (token);
+    navigate("/");
+    viewIds = ids;
+    render();
+    $("title").textContent = view.title;
+  }
+  $("create-view").onclick = async () => {
+    const title = prompt("View name")?.trim();
+    const filter = title && prompt('Filter, e.g. "work" in tags')?.trim();
+    if (!filter) return;
+    try { await api(viewsPath(),"POST",{title,filter}); await loadViews(); }
+    catch (e) { status(e.message); }
+  };
+  $("attachments").onclick = async () => {
+    try {
+      const {attachments} = await api("attachments");
+      navigate("/");
+      drawer(false);
+      $("composer").hidden = true;
+      $("title").textContent = "Attachments";
+      $("feed").replaceChildren(...attachments.map(f => {
+        const link = node("a",f.filename+" · "+Math.ceil(f.size/1024)+" KB","attachment-row");
+        link.href = "/api/files/"+f.id;
+        link.download = f.filename;
+        return link;
+      }));
+      if (!attachments.length) $("feed").append(node("p","No attachments"));
+    } catch (e) { status(e.message); }
+  };
+  let tagTree = false;
+  try { tagTree = localStorage.getItem("tag-view-as-tree") === "true"; } catch {}
+  $("tag-options").onclick = () => {
+    tagTree = !tagTree;
+    try { localStorage.setItem("tag-view-as-tree", String(tagTree)); } catch {}
+    $("tag-options").setAttribute("aria-pressed", String(tagTree));
+    render();
+  };
+  $("map").onclick = async () => {
+    try {
+      const {locations} = await api("locations");
+      navigate("/");
+      drawer(false);
+      $("composer").hidden = true;
+      $("title").textContent = "Map";
+      drawMap(locations);
+    } catch (e) { status(e.message); }
+  };
+  // Static Web Mercator tiles: no library, so the Trusted Types policy stays strict.
+  function drawMap(points, zoom) {
+    const world = (p, z) => {
+      const s = Math.sin(Math.max(-85,Math.min(85,p.latitude))*Math.PI/180);
+      return [(p.longitude+180)/360*256*2**z, (.5-Math.log((1+s)/(1-s))/(4*Math.PI))*256*2**z];
+    };
+    const box = node("div","","memo-map");
+    $("feed").replaceChildren(box);
+    const w = box.clientWidth, h = box.clientHeight;
+    const span = (z,i) => { const v = points.map(p=>world(p,z)[i]); return [Math.min(...v),Math.max(...v)]; };
+    if (zoom === undefined) {
+      zoom = points.length ? 12 : 1;
+      while (zoom > 1 && [w,h].some((size,i) => span(zoom,i)[1]-span(zoom,i)[0] > size-40)) zoom--;
+    }
+    const centre = points.length ? [0,1].map(i => (span(zoom,i)[0]+span(zoom,i)[1])/2) : [128*2**zoom,128*2**zoom];
+    const left = centre[0]-w/2, top = centre[1]-h/2, count = 2**zoom;
+    const place = (el,x,y) => { el.style.left = x-left+"px"; el.style.top = y-top+"px"; box.append(el); };
+    for (let x = Math.floor(left/256); x*256 < left+w; x++)
+      for (let y = Math.max(0,Math.floor(top/256)); y < count && y*256 < top+h; y++) {
+        const tile = node("img","","map-tile");
+        tile.alt = "";
+        tile.referrerPolicy = "origin";
+        tile.src = `https://tile.openstreetmap.org/${zoom}/${(x%count+count)%count}/${y}.png`;
+        place(tile,x*256,y*256);
+      }
+    for (const p of points) {
+      const pin = button("", () => navigate("/memos/"+p.uid), "map-pin");
+      pin.title = pin.ariaLabel = p.content;
+      place(pin,...world(p,zoom));
+    }
+    const controls = node("div","","map-zoom");
+    controls.append(button("+", () => drawMap(points,Math.min(18,zoom+1))),
+                    button("−", () => drawMap(points,Math.max(1,zoom-1))));
+    box.append(controls, node("small","© OpenStreetMap contributors","map-credit"));
+  }
+  async function locate(n) {
+    const text = prompt("Location as latitude, longitude")?.trim();
+    if (!text) return;
+    const [latitude,longitude] = text.split(",").map(Number);
+    try { await api("locations/"+n.uid,"PUT",{latitude,longitude}); status("Location saved"); }
+    catch { status("Enter a location like 51.5, -0.12"); }
+  }
   api("session").then(start).catch(err=>{
     if (!user) form.hidden = false;
     message.textContent = err.message === "Sign in to continue" || !user ? "" : err.message;

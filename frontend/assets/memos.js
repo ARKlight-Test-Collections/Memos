@@ -43,7 +43,10 @@ document.addEventListener("DOMContentLoaded", () => {
     $("search-box").classList.add("open");
     search.focus();
   };
-  search.onblur = () => { if (!search.value) $("search-box").classList.remove("open"); };
+  // Collapse after the click lands: collapsing on blur moves the feed under the pointer.
+  document.addEventListener("click", e => {
+    if (!search.value && !e.target.closest("#search-box,#find")) $("search-box").classList.remove("open");
+  });
   for (const [id,menu] of [["views-toggle","view-menu"],["storage","account-menu"]]) {
     $(id).onclick = () => $(menu).classList.toggle("open");
     document.addEventListener("click", e => {

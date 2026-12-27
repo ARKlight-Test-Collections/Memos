@@ -750,23 +750,44 @@ document.addEventListener("DOMContentLoaded", () => {
   $("attachments").onclick = () => navigate("/attachments");
   $("map").onclick = () => navigate("/map");
   const PAGES = {"/views":["Views",viewsPage],"/attachments":["Attachments",attachmentsPage],"/map":["Map",mapPage]};
-  function viewsPage(feed) {
-    const card = node("div","","view-form");
-    const title = node("input"), filter = node("textarea"), error = node("p","","form-error");
-    title.id = "view-title"; title.placeholder = "Pinned, Recent memos, Work";
-    filter.id = "view-filter"; filter.placeholder = 'pinned && tag in ["work"]';
-    const save = button("Save", async () => {
-      if (!title.value.trim() || !filter.value.trim()) return error.textContent = "Title and filter are required";
-      save.disabled = true;
-      try { await api(viewsPath(),"POST",{title:title.value.trim(),filter:filter.value.trim()}); await loadViews(); navigate("/"); }
-      catch (e) { error.textContent = e.message; save.disabled = false; }
-    }, "primary");
+  let editingView = null;
+  const viewURL = v => "users/"+v.name.slice(6);
+  async function viewsPage(feed) {
+    const {memoViews} = await api(viewsPath());
+    if (location.pathname !== "/views") return;
+    const card = node("div","","view-form"), v = editingView, note = node("p","","form-error");
+    const title = node("input"), icon = node("input"), filter = node("textarea");
+    title.id = "view-title"; title.placeholder = "Pinned, Recent memos, Work"; title.value = v?.title || "";
+    icon.id = "view-icon"; icon.placeholder = "Emoji (optional)"; icon.value = v?.icon?.emoji || "";
+    filter.id = "view-filter"; filter.placeholder = 'pinned && tag in ["work"]'; filter.value = v?.filter || "";
+    const send = async validate => {
+      const body = {title:title.value.trim(), filter:filter.value.trim()};
+      if (!body.title || !body.filter) return note.textContent = "Title and filter are required";
+      if (icon.value.trim()) body.icon = {emoji:icon.value.trim()};
+      try {
+        if (validate) { await api(viewsPath()+"?validateOnly=true","POST",body); return note.textContent = "Filter is valid"; }
+        await api(v ? viewURL(v)+"?updateMask=title,filter,icon" : viewsPath(), v ? "PATCH" : "POST", body);
+        editingView = null; await loadViews(); navigate("/");
+      } catch (e) { note.textContent = e.message; }
+    };
     const actions = node("div","","form-actions");
-    actions.append(button("Cancel", () => navigate("/")), save);
+    actions.append(button("Cancel", () => { editingView = null; navigate("/"); }),
+      button("Validate", () => send(true)), button("Save", () => send(false), "primary"));
     const label = (text,input) => { const l = node("label",text); l.append(input); return l; };
-    card.append(node("h2","Create view"), node("p","Name the view and define the memo filter expression it should apply."),
-      label("Title",title), label("Filter",filter), error, actions);
-    feed.replaceChildren(node("h1","Views"), node("p","Create reusable views with fields, operators and tag matching.","page-intro"), card);
+    card.append(node("h2",v ? "Edit view" : "Create view"), label("Title",title), label("Icon",icon), label("Filter",filter), note, actions);
+    const examples = node("div","","view-form");
+    examples.append(node("h2","Expression examples"), ...[["Pinned","pinned"],["Tagged work",'"work" in tags'],
+      ["Last 24 hours",'created_ts >= now - duration("24h")'],["Has tasks","has_task_list"]]
+      .map(([name,code]) => button(name+" · "+code, () => { filter.value = code; title.value ||= name; }, "example")));
+    const manage = node("div","","view-form");
+    manage.append(node("h2","Manage"), ...memoViews.map(view => {
+      const row = node("div","","view-row");
+      row.append(button((view.icon?.emoji||"")+" "+view.title, () => { editingView = view; render(); }),
+        button("Delete", () => confirm("Delete view “"+view.title+"”?") &&
+          api(viewURL(view),"DELETE").then(async () => { editingView = null; await loadViews(); render(); }).catch(e => status(e.message))));
+      return row;
+    }));
+    feed.replaceChildren(node("h1","Views"), card, examples, ...(memoViews.length ? [manage] : []));
   }
   let kind = "All";
   const KINDS = {All:()=>true, Media:n=>/\.(png|jpe?g|gif|webp|svg|mp4|webm|mov)$/i.test(n),
@@ -777,28 +798,36 @@ document.addEventListener("DOMContentLoaded", () => {
     const {attachments} = await api("attachments");
     if (location.pathname !== "/attachments") return;
     const shown = attachments.filter(f => KINDS[kind](f.filename));
-    feed.replaceChildren(...shown.map(f => {
-      const link = node("a",f.filename+" · "+Math.ceil(f.size/1024)+" KB","attachment-row");
+    feed.replaceChildren();
+    let month = "", grid;
+    for (const f of shown) {
+      const m = new Date(f.createTime).toLocaleDateString(undefined,{month:"long",year:"numeric"});
+      if (m !== month) { month = m; grid = node("div","","attachment-grid"); feed.append(node("h2",m,"month-title"),grid); }
+      const link = node("a","","attachment-row");
       link.href = "/api/files/"+f.id;
       link.download = f.filename;
-      return link;
-    }));
+      if (KINDS.Media(f.filename) && !/\.(svg|mp4|webm|mov)$/i.test(f.filename)) {
+        const img = node("img"); img.src = link.href; img.alt = ""; link.append(img);
+      } else link.append(node("span",KINDS.Audio(f.filename) ? "🎵" : "📄","file-icon"));
+      link.append(node("span",f.filename+" · "+Math.ceil(f.size/1024)+" KB"));
+      grid.append(link);
+    }
     if (!shown.length) feed.append(node("p","No attachments yet","page-empty"));
     $("page-nav").replaceChildren(node("p","Attachments","rail-label"), ...Object.keys(KINDS).map(k =>
-      button(k, () => { kind = k; drawer(false); render(); }, k === kind ? "active" : "")));
+      button({All:"☰",Media:"🖼",Audio:"🎵",Documents:"📄"}[k]+" "+k, () => { kind = k; drawer(false); render(); }, k === kind ? "active" : "")));
   }
   async function mapPage() {
     const {locations} = await api("locations");
     if (location.pathname !== "/map") return;
     drawMap(locations);
-    if (!locations.length) {
+    if (!locations.length && !picking) {
       const empty = node("div","","map-empty");
       empty.append(node("strong","No memos with a location yet"), node("span","Add a location to a memo to see it here."));
       document.querySelector(".memo-map").append(empty);
     }
   }
   // Static Web Mercator tiles: no library, so the Trusted Types policy stays strict.
-  function drawMap(points, zoom) {
+  function drawMap(points, zoom, at) {
     const world = (p, z) => {
       const s = Math.sin(Math.max(-85,Math.min(85,p.latitude))*Math.PI/180);
       return [(p.longitude+180)/360*256*2**z, (.5-Math.log((1+s)/(1-s))/(4*Math.PI))*256*2**z];
@@ -811,7 +840,7 @@ document.addEventListener("DOMContentLoaded", () => {
       zoom = points.length ? 12 : 1;
       while (zoom > 1 && [w,h].some((size,i) => span(zoom,i)[1]-span(zoom,i)[0] > size-40)) zoom--;
     }
-    const centre = points.length ? [0,1].map(i => (span(zoom,i)[0]+span(zoom,i)[1])/2) : [128*2**zoom,128*2**zoom];
+    const centre = at ? world(at,zoom) : points.length ? [0,1].map(i => (span(zoom,i)[0]+span(zoom,i)[1])/2) : [128*2**zoom,128*2**zoom];
     const left = centre[0]-w/2, top = centre[1]-h/2, count = 2**zoom;
     const place = (el,x,y) => { el.style.left = x-left+"px"; el.style.top = y-top+"px"; box.append(el); };
     for (let x = Math.floor(left/256); x*256 < left+w; x++)
@@ -823,23 +852,44 @@ document.addEventListener("DOMContentLoaded", () => {
         tile.src = `https://tile.openstreetmap.org/${zoom}/${(x%count+count)%count}/${y}.png`;
         place(tile,x*256,y*256);
       }
+    const unworld = (x,y) => ({longitude:((x/(256*count)*360)%360+360)%360-180,
+      latitude:Math.atan(Math.sinh(Math.PI*(1-2*y/(256*count))))*180/Math.PI});
+    const cells = new Map();
     for (const p of points) {
-      const pin = button("", () => navigate("/memos/"+p.uid), "map-pin");
-      pin.title = pin.ariaLabel = p.content;
-      place(pin,...world(p,zoom));
+      const key = world(p,zoom).map(v => Math.floor(v/40)).join();
+      cells.set(key,[...(cells.get(key)||[]),p]);
     }
+    for (const group of cells.values()) {
+      const one = group.length === 1;
+      const pin = button(one ? "" : String(group.length), () => one ? navigate("/memos/"+group[0].uid) :
+        drawMap(points,Math.min(18,zoom+2),group[0]), one ? "map-pin" : "map-pin cluster");
+      pin.title = pin.ariaLabel = one ? group[0].content : group.length+" memos";
+      place(pin,...world(group[0],zoom));
+    }
+    let from = null;
+    box.onpointerdown = e => { if (!e.target.closest("button")) { from = [e.clientX,e.clientY]; box.setPointerCapture(e.pointerId); } };
+    box.onpointerup = async e => {
+      if (!from) return;
+      const dx = e.clientX-from[0], dy = e.clientY-from[1];
+      from = null;
+      if (Math.abs(dx)+Math.abs(dy) > 4) return drawMap(points,zoom,unworld(centre[0]-dx,centre[1]-dy));
+      if (!picking) return;
+      const r = box.getBoundingClientRect(), id = picking;
+      picking = null;
+      try { await api("locations/"+id,"PUT",unworld(left+e.clientX-r.left,top+e.clientY-r.top)); status("Location saved"); render(); }
+      catch (err) { status(err.message); }
+    };
     const controls = node("div","","map-zoom");
-    controls.append(button("+", () => drawMap(points,Math.min(18,zoom+1))),
-                    button("−", () => drawMap(points,Math.max(1,zoom-1))));
-    box.append(controls, node("small","© OpenStreetMap contributors","map-credit"));
+    const here = () => unworld(...centre);
+    controls.append(button("+", () => drawMap(points,Math.min(18,zoom+1),here())),
+      button("−", () => drawMap(points,Math.max(1,zoom-1),here())),
+      button("◎", () => navigator.geolocation.getCurrentPosition(
+        p => drawMap(points,13,p.coords), () => status("Location unavailable"))));
+    controls.lastChild.ariaLabel = "Locate me";
+    box.append(controls, node("small",picking ? "Click the map to set the location" : "© OpenStreetMap contributors","map-credit"));
   }
-  async function locate(n) {
-    const text = prompt("Location as latitude, longitude")?.trim();
-    if (!text) return;
-    const [latitude,longitude] = text.split(",").map(Number);
-    try { await api("locations/"+n.uid,"PUT",{latitude,longitude}); status("Location saved"); }
-    catch { status("Enter a location like 51.5, -0.12"); }
-  }
+  let picking = null;
+  function locate(n) { picking = n.uid; navigate("/map"); }
   api("session").then(start).catch(err=>{
     if (!user) form.hidden = false;
     message.textContent = err.message === "Sign in to continue" || !user ? "" : err.message;

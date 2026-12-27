@@ -218,3 +218,7 @@ article:hover .upload,.upload:focus-within{opacity:1}
 .form-actions button{padding:6px 14px;border:var(--line);border-radius:8px}
 .memo-map{background:#8881}.view-form{margin-top:16px}
 #feed h1{font-size:18px;margin:0}
+.example{display:block;text-align:left;padding:6px 0}.month-title{font-size:13px}
+.attachment-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.attachment-row img{display:block;width:100%;height:110px;object-fit:cover;border-radius:6px}.file-icon{display:block;font-size:40px;text-align:center;line-height:110px}
+.memo-map{touch-action:none;cursor:grab}.memo-map img{pointer-events:none}.memo-map .map-pin.cluster{width:30px;height:30px;color:#fff}

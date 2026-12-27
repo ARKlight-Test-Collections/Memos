@@ -233,7 +233,7 @@ def locations(db=Depends(connection), user=Depends(current)):
 
 @app.get("/api/attachments")
 def attachment_library(db=Depends(connection), user=Depends(current)):
-    rows = db.execute("""SELECT id,filename,memo,length(data) AS size FROM files
+    rows = db.execute("""SELECT id,filename,memo,createTime,length(data) AS size FROM files
                          JOIN memos ON memo=uid WHERE owner=? ORDER BY createTime DESC""", (user["id"],))
     return {"attachments": [dict(row) for row in rows]}
 

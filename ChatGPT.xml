@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <handoff project="memos-with-arklight" date="2026-12-29">
-  <organization owner="main agent" scope="Calendar">
+  <organization owner="main agent" scope="Personal notebook">
     <lead>Define interfaces, assign one bounded deliverable per worker with disjoint files, integrate, run checks, resolve reviews and commit. Workers report to lead; no recursive delegation.</lead>
     <engineering>
       <worker model="gpt-6.2-astra" effort="high" files="backend/calendar_view.py tests/test_calendar_view.py">Resolve period and date navigation; six stdlib tests pass.</worker>
@@ -17,7 +17,7 @@
     </quality>
   </organization>
   <calendar>FastAPI /api/calendar resolves browser-local dates. Python generates the date grid and Markdown excerpts, ARKlight supplies the day and weekday templates, and browser/calendar-previews.js fits excerpts, thumbnails and overflow to measured cells. Calendar creates use timezone-aware createTime. Year routes return the background month or day from origin with the year in one response. ARKlight supplies dialog and templates; browser/year-picker.js handles history, focus, placement and filtered memo marks. ARKlight 0.70.2 has no native SVG path primitives (low-effort review); year-heatmap.js renders the upstream paths. The picker matched four strict PNG comparisons. Surrounding page, other picker states, performance, mixed-author views and full attachment parity remain unverified. The excerpt worker stopped before reporting; the lead integrated and ran its tests.</calendar>
-  <goal>Match the sibling Memos checkout in UI, UX, performance and backend behavior. Author the app in Python with ARKlight and FastAPI. Prefer Python tests including Playwright.</goal>
+  <goal>Current milestone: finish personal notebook parity only. Follow docs/proposal/scope.md and docs/implementation/plan.md. Defer collaboration, instance administration, integrations, import and upstream compatibility to later versions. Keep owner-only access.</goal>
   <reference path="../memos" revision="d45e355df" policy="read-only"/>
   <workflow>Work one feature at a time. Use disposable databases via MEMOS_DB. Compare at 1280 and 375 pixels. Preserve existing SQLite data. Update this file after each checkpoint.</workflow>
   <baseline>Archive and deletion flows passed before the ARKlight component refactor. The original benchmark measured only keyboard save to visible text. Rebuild before claiming current parity.</baseline>
@@ -46,5 +46,6 @@
   </verification>
   <editor>MemoEditor declares Control/Meta+B, I, E, Shift+X, Shift+S and K in Python. Browser glue toggles Markdown markers, handles link selection and serializes a final paragraph newline. tests/compare_formatting.py with MEMOS_REFERENCE matched upstream persisted Markdown at 1280 and 375 px for all six Control shortcuts on selected words including a URL with query parameters. tests/editor.py passed both widths including inline link cancellation, editing and removal (port only). ARKlight 0.70.2 Container hidden becomes data-hidden, so link-panel uses aria-hidden plus CSS. Still a textarea: simple inline links only, not rich editor parity. Enter inserts a paragraph boundary; Shift+Enter keeps a single newline. Native insertText history in Chromium with setRangeText fallback (undo not guaranteed in fallback). All 11 compare_formatting cases passed at both widths including partial bold, paragraphs, soft breaks, undo and redo. tests/compare_lists.py matched upstream saved Markdown for 19 cases at 1280 and 375 pixels: bullet aliases, numbered starts, checked and unchecked tasks, three list exits, soft breaks, nested continuation and outdent for three list types, empty child exit and continuation after a soft break. tests/editor.py passed at both widths including inline task continuation and fenced examples. List handling currently lives in frontend/assets/browser/formatting.js listKey and listMarker. Compare mixed list types, multiline selections, partial link selections and IME next.</editor>
   <scope upstreamRpcCount="98" portHttpApiCount="38">These counts describe different interfaces and cannot be used as a percentage.</scope>
-  <next>Compare inline editing against upstream and extend text-only draft recovery to attachments and other metadata. Move remaining browser logic and comparison tests to Python. Compare each feature against the reference before marking parity.</next>
+  <audit version="0.70.2" source="docs/arklight-audit.md">All 16 browser modules reviewed at 3af5a48. Native candidates: static attachment, map and view templates. Verify title fallback, dismissal and persistent keys before moving reactive state. Keep tests in Python.</audit>
+  <next>Recheck Home and navigation against the reference on both widths. Follow CONTRIBUTING.md for clean setup and testing. Update comparison evidence per workflow. No completion percentages based on interface counts.</next>
 </handoff>

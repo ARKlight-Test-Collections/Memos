@@ -1,54 +1,59 @@
-# Private memo contract
+# Personal notebook API
 
-Current implementation in [server.py](../../server.py). The [upstream memo service](../../../memos/proto/api/memo_service.proto) supplies resource naming and lifecycle conventions. The smaller JSON contract below uses a custom session endpoint, partial updates and revision checks.
+This is the port’s JSON contract, not an implementation of the complete [Memos RPC service](https://github.com/usememos/memos/blob/d45e355df/proto/api/memo_service.proto). See [server.py](../../server.py) and [the local OpenAPI schema](http://127.0.0.1:8871/openapi.json) for the running application.
 
-## Identity and access
+## Browser session
 
-Registration is open. Store password hashes and revocable, expiring session records. Use an opaque HttpOnly, SameSite cookie with Secure enabled over HTTPS. Validate the request origin on browser writes, including login. Return private responses with `Cache-Control: no-store`.
+[Authentication](../../backend/auth.py) uses a session cookie for the notebook UI. Send the matching `Origin` on browser writes, including signup and login. The UI also sends `X-Account` on subsequent notebook requests. The server resolves ownership from the authenticated account.
 
-| Request | Success |
+| Request | Result |
 | --- | --- |
-| POST /api/signup | 200 with new account and session cookie |
-| POST /api/session with username and password | 200 with current user and a fresh session cookie |
-| GET /api/session | 200 with current user ID and username |
-| DELETE /api/session | 204 after revocation and cookie expiry |
-| GET /api/memos?state=NORMAL&limit=20 | 200 with `items` and nullable `nextCursor` |
-| POST /api/preview | 200 with rendered Markdown, tags and properties |
-| PATCH /api/memos/{uid}/tasks | 200 after updating a zero-based task index or all tasks using checked and If-Match |
-| POST /api/memos with content | 201 with the created memo |
-| GET /api/memos/{uid} | 200 with one owned memo, including archived records |
-| PATCH /api/memos/{uid} | 200 with the updated memo |
-| DELETE /api/memos/{uid} | 204 after permanent removal of an active or archived memo and its files |
-| POST /api/memos/{uid}/files | 200 with updated memo after multipart upload, maximum 10 MiB, requires If-Match |
-| GET /api/files/{id} | 200 with the owned attachment as a download |
+| `POST /api/signup` or `POST /api/session` | Send `username` and `password`; receive an ID, username and session cookie. |
+| `GET /api/session` | Current ID and username. |
+| `DELETE /api/session` | Revoke the session and expire the cookie (204). |
 
-Resolve the active user for all memo and file requests. Constrain queries by owner before pagination and inside every mutation. Return 401 for invalid sessions, 404 for absent or foreign records, 409 for stale revisions or invalid transitions and 422 for malformed fields. HTTP errors use the FastAPI detail field. Copy a conflicting draft before reloading.
+## Memos
 
-## Example
+| Request | Result |
+| --- | --- |
+| `GET /api/memos` | `items` and nullable `nextCursor`. Query parameters: `state`, `limit`, `cursor`, `filter`. |
+| `GET /api/memos/{uid}` | One owned memo, including archived records. |
+| `POST /api/memos` | Create from nonblank `content` (up to 100,000 characters) and optional offset-aware `createTime`. Returns 201. |
+| `POST /api/preview` | Render content without saving; return HTML and Markdown metadata. |
+| `PATCH /api/memos/{uid}` | Update `content`, `pinned` or `state`. |
+| `PATCH /api/memos/{uid}/tasks` | Set `checked` for a zero-based `index`, or omit the index to update all tasks. |
+| `POST /api/memos/{uid}/files` | Multipart field `file`, up to 10 MiB. Returns the updated memo. |
+| `DELETE /api/memos/{uid}` | Permanently remove the memo and its files (204). |
 
-POST `/api/memos` with `{"content":"Buy **tea** #errands"}` returns a record shaped like this.
+Lists default to `NORMAL` and 20 entries; `limit` accepts 1–200. Results sort by pinned status, creation time and UID, all descending. Pass `nextCursor` back as `cursor` with the same state and filter. Restart after changing pin or archive state. Filters use the [Python expression evaluator](../../backend/filters.py).
+
+### Example: archive a memo
+
+Create a memo with `POST /api/memos`:
 
 ```json
-{
-  "name": "memos/m7x2",
-  "content": "Buy **tea** #errands",
-  "visibility": "PRIVATE",
-  "state": "NORMAL",
-  "pinned": false,
-  "createTime": "2026-12-27T09:00:00Z",
-  "updateTime": "2026-12-27T09:00:00Z",
-  "revision": 1
-}
+{"content":"Buy **tea** #errands"}
 ```
 
-PATCH `/api/memos/m7x2` with `{"state":"ARCHIVED"}` and `If-Match: "1"` moves it out of Home. The response has revision 2. Restore with `{"state":"NORMAL"}` and `If-Match: "2"`. Require the current quoted revision on PATCH and DELETE. Return 428 when missing. Check it atomically and increment on each successful update.
+The response includes `uid`, `name`, `revision`, `visibility`, `state`, timestamps, derived Markdown fields and `files`. If the returned name is `memos/m7x2` and the revision is `1`, send the following request with the same session and origin:
 
-- Reject blank content. Preserve original Markdown. The Python renderer returns `blocks` as text or nested `[element, attributes, children]` entries, plus `tags` and `property`. The client binds checkbox changes to the task endpoint.
-- Accept only content on create. PATCH accepts content, pinned and state. Archived memos allow only restoration or deletion. Keep pin status across restoration.
-- Default to NORMAL, support ARCHIVED and order by pinned, creation time and UID descending. Use the last UID as a cursor and resolve its ordering tuple on the server. Accept it as `cursor` with the same state and reapply access checks. Restart pagination after a pin or state change.
+```http
+PATCH /api/memos/m7x2 HTTP/1.1
+Content-Type: application/json
+If-Match: "1"
 
-## Storage and future audiences
+{"state":"ARCHIVED"}
+```
 
-The initial schema uses SQLite user_version 2. Future schema changes need migrations. Give memos a unique UID, an owner foreign key, the fields above except derived HTML, and an index on owner, state and the ordering tuple. Store timestamps in UTC. Keep session expiry and revocation independent of memo rows.
+Use the **returned** revision on the next write. Memo updates, task changes, uploads and deletion require the quoted `If-Match` value. Archived memos accept restoration with `{"state":"NORMAL"}` or deletion. Pin-only changes preserve the content timestamp.
 
-The owner-only rule is temporary. Before enabling PROTECTED, PUBLIC or SPACE, port the cases in [upstream access tests](../../../memos/core/access/memo_test.go). Cover anonymous access settings, inactive creators, Space membership, share expiry and archived records. The [upstream policy](../../../memos/core/access/memo.go) distinguishes named administrator operations from feed visibility. Check related resources independently.
+## Other notebook routes
+
+- `GET /api/calendar?today=2026-08-07&period=2024/02/29` returns a calendar model. A year period can include `origin=2024/02/29` to preserve the background day. This endpoint does not return filtered memo counts.
+- `GET /api/attachments` lists owned file metadata; `GET /api/files/{fid}` downloads the bytes.
+- `GET /api/locations` lists owned points. `PUT /api/locations/{uid}` accepts latitude and longitude and returns 204. This route checks ownership but does not require `If-Match`.
+- [Saved views](../../backend/userdata.py) use `/api/users/{username}/views` for listing and creation, `/{view_id}` appended for individual operations, and `:reorder` for ordering. Use `validateOnly=true` on creation to check an expression without saving.
+
+## Handling errors
+
+Read FastAPI’s `detail` field. Common responses include 400 for invalid filters, 401 for a missing session, 403 for rejected origins, 404 for foreign or missing memos, 409 for stale revisions or invalid transitions, 413 for oversized files, 422 for invalid input and 428 for a missing revision. Preserve unsaved text on conflicts; fetch the current record before retrying.

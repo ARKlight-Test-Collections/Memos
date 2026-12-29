@@ -1,32 +1,31 @@
 # Architecture
 
-FastAPI serves a single ARKlight shell and the JSON API on the same origin. See the [run instructions](../../README.md).
+[FastAPI](../../server.py) serves a compiled ARKlight page and JSON routes on the same origin. SQLite stores account and notebook data. No frontend development server or JavaScript bundler is needed.
 
-- [site.py](../../frontend/site.py) compiles the root page. [home.py](../../frontend/pages/home.py) combines the sidebar, timeline and activity grid. [account.py](../../frontend/components/account.py) defines sign-in and signup. [memo.py](../../frontend/components/memo.py) defines the card template, action menu and shared confirmation dialog. FastAPI also returns the shell at `/archived` and `/memos/{uid}`.
-- [timeline.py](../../frontend/components/timeline.py) and [views.py](../../frontend/components/views.py) define search, empty states, the welcome guide and saved-view forms. ARKlight owns text bindings, example expressions, search resets and conditional guide visibility. The browser refreshes the feed after a reset and fills a suggested view title only when the user hasn't supplied one.
-- [main.js](../../frontend/assets/browser/main.js) connects browser modules with explicit dependencies. It owns the per-tab session and route state, not a second copy of ARKlight form state. The browser loads native modules without a bundler.
-- [markdown.py](../../backend/markdown.py) parses Markdown and derives tags, task state and the card element tree. The browser inserts text as text nodes. A task update sends the requested state and optional zero-based index with the memo revision. FastAPI checks ownership and rewrites the corresponding source markers.
-- [server.py](../../server.py) serves the compiled page, runtime and assets together from `build/`. Rebuild after changing a component or asset. Keep the SQLite file outside both static roots.
-- SQLite stores users, expiring sessions, memo revisions and attachments. The server checks ownership and write origins. Memo updates, attachment additions and deletions check the revision inside a write transaction.
+## Build and routing
 
-[editor.py](../../frontend/components/editor.py) expands the MemoEditor component macro twice. The inline copy moves into the active card. File-local ARKlight `# define` directives expand shared button attributes before Python evaluation. The compiler checks component arguments during expansion. Browser storage and network operations still run through the browser modules.
+[The build script](../../frontend/build.py) compiles [site.py](../../frontend/site.py) into `build/`. It makes the stylesheet and runtime paths absolute so direct links load the same assets as Home. The build is generated and ignored by Git.
 
-A successful save replaces the local record with the returned version. A failed write leaves the draft available. Reloading fetches the current account's data again. The original browser-only notebook has no automatic migration.
+[Home](../../frontend/pages/home.py) declares page state, loads styles and starts [main.js](../../frontend/assets/browser/main.js). FastAPI returns the shell at `/`, `/archived`, `/memos/{uid}`, `/views`, `/attachments`, `/map` and calendar routes. The browser resolves the current view and handles history changes. New deep links need both a server route and browser routing.
 
-## Frontend ownership
+## How a memo reaches the screen
 
-Start with a Python component for structure and ARKlight bindings for local interaction. Do not duplicate a native action in a click handler. If a browser effect is needed, keep it beside the relevant workflow in [assets/browser](../../frontend/assets/browser/):
+1. [Account bootstrap](../../frontend/assets/browser/account.js) resumes a session and follows each cursor for active and archived memos. The API is paginated; **the browser still loads the whole notebook**.
+2. [Timeline](../../frontend/assets/browser/timeline.js) combines the selected view, text, tag and date filters. [Cards](../../frontend/assets/browser/cards.js) populate compiled templates from the structured output of [the Python Markdown renderer](../../backend/markdown.py).
+3. The [editor component](../../frontend/components/editor.py) is compiled twice, for creation and inline editing. Browser code handles selections and stores text drafts by account and editing context. Drafts are separate from SQLite data.
+4. [Mutations](../../frontend/assets/browser/mutations.js) send the request and reconcile the server response with local state. The [private API](contract.md) checks ownership and revisions. Keep the submitted draft available on failure and avoid clearing a different draft after navigation.
 
-| Modules | Responsibility |
+## Calendar
+
+The browser supplies the local date, route period and optional picker origin. [Python](../../backend/calendar_view.py) resolves the period, month weeks and background date. [ARKlight](../../frontend/components/calendar_view.py) defines the header, weekdays, templates and dialog. Browser modules group filtered memos by local day, measure preview space, draw activity marks and manage focus and history.
+
+## Where a change belongs
+
+| Concern | Location |
 | --- | --- |
-| main, navigation | Wire dependencies, history, focus, drawer and dismissal behavior |
-| account, mutations | Session bootstrap, API requests, revisions and write lifecycle |
-| timeline, cards, dom | Filter records, populate compiled card templates and update the DOM |
-| editor, formatting | Draft storage, conflicts, selection, native undo and keyboard shortcuts |
-| calendar, views, attachments, map | Route-specific data, interaction and rendering |
+| Structure, labels, local bindings and compile-time reuse | [Python components](../../frontend/components/) and [page state](../../frontend/pages/home.py) |
+| Colors, geometry and responsive layout | [Styles and assets](../../frontend/assets/) |
+| Device APIs, selection, measurements and request lifecycle | [Browser modules](../../frontend/assets/browser/) |
+| Markdown, validation, filtering, authorization and persistence | [Backend](../../backend/) and [server.py](../../server.py) |
 
-The folder describes current ownership, not a list of features ARKlight can never support. Revisit it when the compiler changes. In particular, calendar cells, view management rows and attachment tiles still use imperative rendering. Check native list rendering and event support before expanding them.
-
-For each frontend change, a separate low-reasoning reviewer checks native alternatives and names one failure case to cover. Run the compiler tests against a clean output directory and the affected Python Playwright tests. In particular, a reset must update the feed as well as the input, and selecting an expression must preserve a user-supplied title.
-
-The current design reads the entire notebook at sign-in. Measure larger datasets before drawing conclusions from the [small notebook benchmark](../../tests/compare.cjs).
+Check the [ARKlight audit](../arklight-audit.md) before extending browser code. Keep SQLite outside the static output. [Database initialization](../../backend/database.py) runs when the server module is imported, so configure `MEMOS_DB` before starting a process.

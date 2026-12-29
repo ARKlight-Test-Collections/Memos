@@ -1,30 +1,28 @@
-# Scope and feature parity
+# Release scope
 
-Roadmap for the ARKlight and FastAPI port. See [implementation status](../implementation/plan.md) for current coverage.
+**Current milestone: a personal notebook.** A writer should be able to use their own memos from sign-in through export without needing a second person, an administrator or a third-party identity provider. This is a target, not a release announcement.
 
-## First usable notebook
+The behavioral reference is [Memos at d45e355df](https://github.com/usememos/memos/tree/d45e355df). Compare the same account state, data, theme, locale, time zone and viewport. When upstream offers optional collaboration, follow its private path. Do not imitate an Explore page with a private Home label or present an audience selector that cannot enforce access.
 
-A signed-in writer opens Home and sees a composer above their active memos. An empty notebook invites the first entry. Saving adds the server-confirmed memo once. Failed saves keep the text available for retry. Editing preserves Markdown source. Pinning moves a memo above unpinned entries. Archiving moves it to Archived. The writer can restore archived memos and confirm permanent deletion from either list.
+## In scope now
 
-Keep the editor, navigation and memo actions keyboard accessible. On narrow screens, stack controls and keep the save action reachable. Distinguish loading, empty results, expired sessions and failed requests. Show only working controls, including a fixed Private audience indicator until other audiences are supported.
+| Workflow | What completion means |
+| --- | --- |
+| Start and return | Register locally, sign in, resume, sign out and recover from expiry. Keep account data and drafts isolated across switches. |
+| Write and edit | Match the composer, inline editing, Markdown, links, lists, tasks, clipboard, undo and draft recovery. Preserve work on failures and conflicts. |
+| Read and organize | Match Home, detail, pinning, tags, search, saved views, archive, restore and confirmed deletion. Follow direct links, Back and Forward. |
+| Browse by date | Match calendar navigation, previews, local dates, date-specific creation, drafts and year selection. |
+| Keep files and places | Attach, browse and retrieve private files; verify ownership and deletion. Match location selection, map browsing and filtered export. |
+| Use the interface | Match layout, assets, themes, keyboard and touch behavior, focus, empty states and errors at desktop and mobile sizes. |
 
-## Port map
+A workflow is complete only when its [acceptance checks](../implementation/plan.md) pass. A matching API response does not prove matching interaction or appearance. Performance is part of each workflow, not a separate claim about framework speed.
 
-Paths are relative to [the reference checkout](../../../memos/). Each row adds to the previous milestone.
+## Later versions
 
-| Stage | User-visible work | Reference to compare | Exit check |
-| --- | --- | --- | --- |
-| 1. Private notebook | Sign in/out, Home, detail, Markdown, pin, archive, restore, delete | `web/src/pages/{SignIn,Home,MemoDetail,Archived}.tsx`, `web/src/components/{MemoEditor,MemoView,PagedMemoList}` | Reload and restart preserve edits. Two accounts stay isolated. |
-| 2. Organization | Tags, text search, saved views, calendar, locations, map, attachments and export | `filter/`, `core/memoexport/`, `server/api/attachment_service.go`, `web/src/pages/` | A filtered memo agrees across list, calendar and export. A private file requires the same access as its memo. |
-| 3. Collaboration | Explore, profiles, Spaces, audiences, share links, comments, relations, reactions and inbox | `web/src/router/routes.ts`, `core/access/`, `proto/api/memo_service.proto`, `core/notification/` | Revoking a link or membership takes effect on the next request. Test direct URLs as well as feeds. |
-| 4. Instance management | Signup policy, settings, administration, identity providers and account lifecycle | `core/user/`, `core/instancesetting/`, `core/identityprovider/`, `server/api/auth_service.go` | Disabled users lose access. Verify admin actions separately from feed visibility. |
+- **Collaboration:** Explore, public profiles, shared audiences, share links, Spaces, membership, invitations, comments, relations, reactions and inbox. Establish access tests before exposing any shared content.
+- **Instance management:** administrative settings, external identity providers, organization policies and account lifecycle beyond local notebook use.
+- **Platform and compatibility:** offline synchronization, full localization, AI and semantic search, webhook delivery, other database engines, upstream clients and database import.
 
-Before claiming full parity, inventory offline sync, localization, AI and semantic search, integrations, API clients and database drivers against the target upstream revision. Track each as implemented, deferred or intentionally different. The first release assumes a fresh SQLite database and local signup.
+These are deferred, not promised for a specific release. Existing partial routes are not proof that a later feature works. Preserve owner checks and existing data while working on the notebook. Revisit scope explicitly before adding a dependency on a deferred feature.
 
-## Compatibility decisions
-
-Preserve familiar page URLs where practical. The reference router gives a Space one member timeline at `/spaces/:spaceUid`. It has no separate Space Explore page. Carry the Space through supported collection links.
-
-The reference exposes REST routes and Connect RPC. Matching a URL alone does not preserve field masks, filter expressions, paging or authentication. Decide whether existing clients must work before expanding the [initial API](../foundational/contract.md). If required, capture representative requests and responses and test an adapter against them.
-
-Treat importing existing notebooks as a separate deliverable. Work from a backup into a fresh database. Reconcile authors, resource names, timestamps, audiences, relationships and attachment checksums before switching over. Reject unsupported audiences and report skipped records. Keep the source untouched for rollback.
+[Implementation checklist](../implementation/plan.md) · [Comparison evidence](../../PORT-VS-ORIGINAL.md) · [Contributor guide](../../CONTRIBUTING.md)

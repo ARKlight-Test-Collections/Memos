@@ -1,6 +1,7 @@
 """Compile the real entry point with the ARKlight Python compiler."""
 
 from pathlib import Path
+import re
 import subprocess
 import sys
 import tempfile
@@ -30,7 +31,27 @@ class NotebookBuild(unittest.TestCase):
             self.assertNotIn("MENU_ITEM", html)
             for name in ("sidebar", "editor", "save", "feed", "activity", "auth", "delete-dialog", "memo-templates"):
                 self.assertEqual(html.count(f'id="{name}"'), 1)
-            for name in ("memos.js", "memos.css"):
+            # These interactions belong to the compiled page, not a second JS state store.
+            self.assertIn('data-ark-model="viewFilter"', html)
+            self.assertEqual(html.count('data-ark-action-state="viewFilter"'), 4)
+            self.assertIn('data-ark-action-state="guideOpen"', html)
+            self.assertEqual(html.count('data-ark-action-state="searchText"'), 2)
+            self.assertIn('<script type="module" src="/assets/browser/main.js">', html)
+            for name in ("browser/main.js", "memos.css"):
                 asset = Path("assets") / name
                 self.assertIn(f'"/{asset}"', html)
                 self.assertEqual((output / asset).read_bytes(), (frontend / asset).read_bytes())
+            # Check the entire local module graph in a fresh build, not a stale dev directory.
+            modules = Path("assets/browser")
+            pending = [modules / "main.js"]
+            seen = set()
+            while pending:
+                path = pending.pop()
+                if path in seen:
+                    continue
+                seen.add(path)
+                source = (frontend / path).read_text()
+                self.assertEqual(source, (output / path).read_text())
+                for target in re.findall(r'from "(\./[^"]+\.js)"', source):
+                    pending.append(path.parent / target)
+            self.assertEqual(seen, {p.relative_to(frontend) for p in (frontend / modules).glob("*.js")})

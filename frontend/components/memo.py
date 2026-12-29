@@ -56,6 +56,5 @@ def memo_templates():
                 class_name="upload",
             ),
         ),
-        Container(Strong(""), Text(""), class_name="empty"),
         id="memo-templates",
     )

@@ -10,6 +10,8 @@ from content.site_content import TITLE
 def home():
     return Page(
         State("searchText", ""),
+        State("viewFilter", ""),
+        State("guideOpen", False),
         Computed("searchTerm", deps=("searchText",), derive=Derive.trim("searchText")),
         account_form(),
         Container(
@@ -25,5 +27,5 @@ def home():
         links=[{"rel":"icon","href":"/assets/favicon.svg"},
                {"rel":"stylesheet","href":"/assets/memos.css"},
                {"rel":"stylesheet","href":"/assets/calendar.css"}],
-        scripts=[{"src":"/assets/memos.js"}],
+        scripts=[{"type":"module", "src":"/assets/browser/main.js"}],
     )

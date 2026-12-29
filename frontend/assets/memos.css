@@ -2,6 +2,8 @@
 @import url("icons.css");
 
 *{box-sizing:border-box}
+#notebook:not([data-page=views]) #view-editor,#clear-filters:not([hidden]):empty{display:none}
+#view-editor{display:grid;gap:8px}
 body{
   margin:0;padding:0;background:var(--mu-canvas);color:var(--mu-text);
   font:400 16px/24px var(--mu-font-sans);-webkit-font-smoothing:antialiased;

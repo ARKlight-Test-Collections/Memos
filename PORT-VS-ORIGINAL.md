@@ -53,7 +53,7 @@ This includes automation and rendering delays. It does not isolate database comm
 | Layer | Original | Port |
 | --- | --- | --- |
 | Browser | React/TypeScript and a rich editor | [ARKlight Python components](frontend/components/) compiled to static assets. Component macros share the editors; file-local defines share button/menu attributes. |
-| Interaction | Rich document model and application client | [626 lines of handwritten JavaScript](frontend/assets/memos.js) and [127 lines of CSS](frontend/assets/memos.css) at this checkpoint. Selection, requests, rendering, drafts and navigation still depend on browser code. These counts exclude generated assets. |
+| Interaction | Rich document model and application client | 626 lines of handwritten JavaScript (now split into [browser modules](frontend/assets/browser/)) and [127 lines of CSS](frontend/assets/memos.css) at this checkpoint. Selection, requests, rendering, drafts and navigation still depend on browser code. These counts exclude generated assets. |
 | Server | Go, protobuf service contracts | [FastAPI](server.py) and [Python modules](backend/), custom JSON responses, cookie sessions and revision checks. Original clients cannot be assumed compatible. |
 | Storage | SQLite, MySQL, PostgreSQL | Port-specific SQLite schema v2. No verified upstream database import. Never point this build at the original database. |
 | Tests | Original project suites | Python unit and Playwright checks, plus older Node comparisons. Prior run: 12 backend tests passed. |

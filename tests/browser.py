@@ -21,6 +21,9 @@ def notebook(browser, origin, width):
     page.fill("#password", "sample-password")
     page.click("#signup")
     expect(page.locator(".empty")).to_be_visible()
+    page.click("#open-guide")
+    expect(page.locator(".empty")).to_contain_text("Write your first memo")
+    expect(page.locator("#editor")).to_be_focused()
     first = page.locator("article").first
 
     def open_rail():
@@ -46,6 +49,12 @@ def notebook(browser, origin, width):
     expect(page.locator("article")).to_have_count(1)
     page.click("#clear-search")
     expect(page.locator("article")).to_have_count(2)
+    page.fill("#search", "First")
+    expect(page.locator("article")).to_have_count(1)
+    page.click("#clear-filters")
+    expect(page.locator("article")).to_have_count(2)
+    expect(page.locator("#search")).to_have_value("")
+    expect(page.locator("#clear-search")).to_be_hidden()
     action("Unpin")
     expect(first).to_contain_text("Second")
     action("Archive")

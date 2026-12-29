@@ -1,4 +1,17 @@
+import { heatmap } from "./year-heatmap.js";
 import { $ } from "./dom.js";
+
+function icon(d) {
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns,"svg");
+  const path = document.createElementNS(ns,"path");
+  svg.setAttribute("viewBox","0 0 24 24");
+  svg.setAttribute("aria-hidden","true");
+  svg.setAttribute("class","picker-icon");
+  path.setAttribute("d",d);
+  svg.append(path);
+  return svg;
+}
 
 function bindLink(link, path, activate) {
   link.href = path + location.search;
@@ -11,14 +24,17 @@ function bindLink(link, path, activate) {
 
 export function createYearPicker({navigate, clone}) {
   const popup = $("cal-picker"), title = $("cal-title"), grid = $("year-months");
+  $("year-prev").replaceChildren(icon("m15 18-6-6 6-6"));
+  $("year-next").replaceChildren(icon("m9 18 6-6-6-6"));
   let keyboard = false;
   function place() {
     if (!popup.open) return;
     const rect = title.getBoundingClientRect();
-    const top = rect.bottom + 4;
+    const top = rect.bottom + 6;
     popup.style.top = top+"px";
     popup.style.left = Math.max(12,Math.min(rect.left,innerWidth-popup.offsetWidth-12))+"px";
     popup.style.maxHeight = Math.max(0,innerHeight-top-12)+"px";
+    popup.classList.toggle("scrollable",popup.scrollHeight > popup.clientHeight);
   }
   window.addEventListener("resize",place);
   grid.onkeydown = e => {
@@ -70,32 +86,27 @@ export function createYearPicker({navigate, clone}) {
     grid.replaceChildren();
     for (const item of year.months) {
       const key = item.path.slice(10).replace("/","-");
-      const link = clone(".cal-month"), name = clone(".month-name"), mini = clone(".mini-days");
+      const link = clone(".cal-month"), name = clone(".month-name");
       link.dataset.month = key;
-      name.textContent = item.title;
+      const label = clone(".month-text");
+      label.textContent = item.title;
+      name.append(label);
       link.tabIndex = key === tabStop ? 0 : -1;
       link.onfocus = () => {
         grid.querySelector('[tabindex="0"]').tabIndex = -1;
         link.tabIndex = 0;
       };
       const current = key === month;
-      if (current) link.setAttribute("aria-current","true");
+      if (current) {
+        link.setAttribute("aria-current","true");
+        name.append(icon("M20 6 9 17l-5-5"));
+      }
       bindLink(link,item.path+(current && date ? "/"+date.slice(-2) : ""),
         current ? dismiss : path => navigate(path,{replace:true}));
-      let count = 0;
-      for (const day of item.weeks.flat()) {
-        const mark = clone(".mini-day");
-        if (!day.startsWith(key)) mark.classList.add("outside");
-        else {
-          const total = groups.get(day)?.length || 0;
-          count += total;
-          if (total) mark.dataset.level = "1";
-          if (day === today) mark.classList.add("today");
-        }
-        mini.append(mark);
-      }
+      const {svg,count} = heatmap(item,key,groups,today);
+      link.classList.toggle("has-memos",count > 0);
       link.ariaLabel = item.title+" "+year.title+(count ? " · "+count+(count === 1 ? " memo" : " memos") : "");
-      link.append(name,mini);
+      link.append(name,svg);
       grid.append(link);
     }
     const opening = !popup.open;

@@ -48,7 +48,6 @@ export function createCalendar({ state, navigate, render, api, card, selectDraft
     // Keep the singleton composer mounted even when no day is selected.
     if ($("composer").parentNode !== $("cal-panel")) $("cal-memos").before($("composer"));
     $("cal-memos").replaceChildren();
-    grid.append(...clone(".cal-weekdays").children);
     const cells = model.weeks.flat();
     grid.style.setProperty("--weeks",model.weeks.length);
     let peak = 1;

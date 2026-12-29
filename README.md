@@ -48,6 +48,8 @@ MEMOS_REFERENCE=/absolute/path/to/memos .venv/bin/python tests/compare_lists.py
 .venv/bin/python tests/tasks.py
 ```
 
+Set `YEAR_CAPTURE` to a fresh output directory on the year comparison command to save the full pages and picker crops. It checks exact picker PNGs and bounding boxes for 2024 and 2025 at 1280×810 and 375×810. Full pages are for inspection; they include different accounts. Chromium can occasionally vary rounded corner antialiasing by one color level.
+
 The Python browser check starts its own FastAPI subprocess with a disposable SQLite database on Linux. Set CHROME to reuse an installed Chromium binary. To compare persisted task changes at both widths, run `MEMOS_REFERENCE=/absolute/path/to/memos .venv/bin/python tests/compare_tasks.py` with the upstream executable built with its embedded frontend. This launches a fresh reference database at each width. For the older Node-based comparisons use the following commands.
 
 ```sh

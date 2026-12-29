@@ -9,11 +9,7 @@ def calendar_day_template():
         Span("", class_name="cal-preview", aria_hidden="true"),
         Link("", href="/", class_name="cal-month"),
         Strong("", class_name="month-name"),
-        Container(class_name="mini-days", aria_hidden="true"),
-        Span("", class_name="mini-day"),
-        Container(*[Span(name, class_name="cal-weekday") for name in
-                    ("Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat")],
-                  class_name="cal-weekdays"),
+        Span("", class_name="month-text"),
         class_name="cal-template",
     )
 
@@ -37,6 +33,9 @@ def calendar_view():
             Container(id="year-months", role="group"),
             id="cal-picker", aria_label="Select month", tabindex="-1",
         ),
+        Container(*[Span(name, class_name="cal-weekday") for name in
+                    ("Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat")],
+                  class_name="cal-weekdays"),
         Container(id="cal-grid"),
         Container(
             Heading("", level=2, id="cal-date"),

@@ -24,7 +24,7 @@ class NotebookBuild(unittest.TestCase):
             for name in ("calendar-view", "cal-grid", "cal-panel", "cal-memos",
                          "cal-picker", "year-title", "year-prev", "year-next", "year-months"):
                 self.assertEqual(html.count(f'id="{name}"'), 1)
-            for name in ("cal-cell", "cal-num", "cal-preview", "cal-month", "mini-days", "mini-day"):
+            for name in ("cal-cell", "cal-num", "cal-preview", "cal-month", "month-name"):
                 self.assertEqual(html.count(f'class="{name}"'), 1)
             self.assertEqual(html.count('class="cal-weekday"'), 7)
             for target in ("editor", "edit-editor"):

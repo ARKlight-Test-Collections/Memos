@@ -1,5 +1,7 @@
 """Compare the calendar year picker's routes, dismissal, and history."""
+import os
 import secrets
+from pathlib import Path
 
 from playwright.sync_api import expect
 
@@ -12,6 +14,7 @@ def exercise(browser, origin, width, upstream):
     page.set_default_timeout(7000)
     credentials = {"username": "year" + secrets.token_hex(4), "password": secrets.token_hex(16)}
     routes = []
+    captures = []
 
     def route(path):
         expect(page).to_have_url(origin + path)
@@ -52,8 +55,34 @@ def exercise(browser, origin, width, upstream):
         check_month(december, "December 2024")
         title.click()
         check_year(2024)
+
+        def capture(year):
+            if not (folder := os.getenv("YEAR_CAPTURE")):
+                return
+            root = Path(folder)
+            root.mkdir(exist_ok=True, parents=True)
+            name = f"{width}-{year}-{'reference' if upstream else 'port'}"
+            page.mouse.move(0, 0)
+            page.evaluate("document.fonts.ready")
+            picker.evaluate("""async e => {
+                await Promise.allSettled(e.getAnimations({subtree:true})
+                    .filter(a=>a.effect.getTiming().iterations !== Infinity).map(a=>a.finished));
+                await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+            }""")
+            page.screenshot(path=root / f"{name}-page.png", animations="disabled")
+            image = picker.screenshot(path=root / f"{name}.png", animations="disabled")
+            box = picker.bounding_box()
+            print(name, box, flush=True)
+            # Compare the same Chromium encoder's lossless output, including the edges.
+            if not upstream:
+                reference = root / f"{width}-{year}-reference.png"
+                assert image == reference.read_bytes(), f"Picker differs: {name} vs {reference}"
+            captures.append(box)
+
+        capture(2024)
         next_year.click()
         check_year(2025)
+        capture(2025)
         months.locator(f'a[href="{march}"]' if upstream else ".cal-month[data-month='2025-03']").click()
         check_month(march, "March 2025")
 
@@ -90,7 +119,7 @@ def exercise(browser, origin, width, upstream):
         page.keyboard.press("Escape")
         check_month("/calendar/2024/01", "January 2024")
         print("PASS year picker", "reference" if upstream else "port", width, flush=True)
-        return routes
+        return routes, captures
     finally:
         page.close()
 

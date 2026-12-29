@@ -1,5 +1,17 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<handoff project="memos-with-arklight" date="2026-12-27">
+<handoff project="memos-with-arklight" date="2026-12-29">
+  <organization owner="main agent" scope="Calendar">
+    <lead>Define interfaces, assign one bounded deliverable per worker with disjoint files, integrate, run checks, resolve reviews and commit. Workers report to lead; no recursive delegation.</lead>
+    <engineering>
+      <worker model="gpt-6.2-astra" effort="high" files="backend/calendar_view.py tests/test_calendar_view.py">Resolve period and date navigation; six stdlib tests pass.</worker>
+      <worker model="gpt-6.1-terra" effort="medium" files="frontend/components/calendar_view.py frontend/assets/calendar.css">Build responsive ARKlight shell; compile and verify element IDs.</worker>
+    </engineering>
+    <quality>
+      <worker model="gpt-6.2-sol" effort="medium" files="tests/compare_calendar.py">Compare deep links, invalid dates, month boundaries and opening a memo against upstream. Browser run pending.</worker>
+      <reviewer model="gpt-6.2-sol" effort="medium" access="read-only">Check browser integration for concrete regressions and report reproduction steps.</reviewer>
+    </quality>
+  </organization>
+  <calendar>FastAPI /api/calendar resolves browser-local dates. Calendar routes accept year/month/day; Python generates the date grid, browser code groups loaded private memos. Calendar creates use timezone-aware createTime. Test with disposable databases before claiming parity. Year picker layout, excerpts, attachments and mixed-author views are not equivalent yet. Earlier browser results below predate this calendar change.</calendar>
   <goal>Match the sibling Memos checkout in UI, UX, performance and backend behavior. Author the app in Python with ARKlight and FastAPI. Prefer Python tests including Playwright.</goal>
   <reference path="../memos" revision="d45e355df" policy="read-only"/>
   <workflow>Work one feature at a time. Use disposable databases via MEMOS_DB. Compare at 1280 and 375 pixels. Preserve existing SQLite data. Update this file after each checkpoint.</workflow>

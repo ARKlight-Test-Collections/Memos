@@ -23,6 +23,7 @@ def home():
         Container(id="notifications", role="status", class_name="memo-toast"),
         title=TITLE,
         links=[{"rel":"icon","href":"/assets/favicon.svg"},
-               {"rel":"stylesheet","href":"/assets/memos.css"}],
+               {"rel":"stylesheet","href":"/assets/memos.css"},
+               {"rel":"stylesheet","href":"/assets/calendar.css"}],
         scripts=[{"src":"/assets/memos.js"}],
     )

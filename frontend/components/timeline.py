@@ -1,6 +1,7 @@
 # include <stdlib.ARKlight>
 
 from components.editor import MemoEditor
+from components.calendar_view import calendar_view
 from content.site_content import SEARCH_HINT
 
 
@@ -21,6 +22,7 @@ def timeline():
         ),
         MemoEditor(),
         Text("", id="status", role="status"),
+        calendar_view(),
         Container(id="feed"),
         id="timeline",
     )

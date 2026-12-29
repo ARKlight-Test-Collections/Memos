@@ -1,16 +1,16 @@
 import secrets
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Literal
 
 from backend import auth, database, filters, instance, markdown, spaces, userdata, users
 from backend.auth import current
 from backend.database import connection
-from pydantic import BaseModel, Field
+from backend.calendar_view import calendar_model
 from fastapi import Depends, FastAPI, HTTPException, Request, Response, UploadFile
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 
 root = Path(__file__).parent
 app = FastAPI()
@@ -35,6 +35,10 @@ async def protect(request: Request, call_next):
 class NewMemo(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     content: str = Field(max_length=100000)
+
+
+class CreateMemo(NewMemo):
+    createTime: AwareDatetime | None = Field(default=None, strict=False)
 
 
 class Changes(NewMemo):
@@ -106,13 +110,14 @@ def now():
 
 
 @app.post("/api/memos", status_code=201)
-def create(body: NewMemo, db=Depends(connection), user=Depends(current)):
+def create(body: CreateMemo, db=Depends(connection), user=Depends(current)):
     if not body.content.strip():
         raise HTTPException(422, "Empty memo")
     uid, stamp = secrets.token_urlsafe(12), now()
+    created = body.createTime.astimezone(timezone.utc).isoformat() if body.createTime else stamp
     with db:
         db.execute("INSERT INTO memos(uid,owner,content,createTime,updateTime) VALUES (?,?,?,?,?)",
-                   (uid, user["id"], body.content, stamp, stamp))
+                   (uid, user["id"], body.content, created, stamp))
         return owned(db, uid, user)
 
 
@@ -248,6 +253,13 @@ def download(fid: str, db=Depends(connection), user=Depends(current)):
                     headers={"Content-Disposition": "attachment"})
 
 
+@app.get("/api/calendar")
+def calendar_period(today: date, period: str = "", user=Depends(current)):
+    return calendar_model(period, today)
+
+
+@app.get("/calendar")
+@app.get("/calendar/{period:path}")
 @app.get("/memos/{uid}")
 @app.get("/archived")
 @app.get("/views")

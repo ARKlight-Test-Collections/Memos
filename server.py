@@ -254,8 +254,8 @@ def download(fid: str, db=Depends(connection), user=Depends(current)):
 
 
 @app.get("/api/calendar")
-def calendar_period(today: date, period: str = "", user=Depends(current)):
-    return calendar_model(period, today)
+def calendar_period(today: date, period: str = "", origin: str = "", user=Depends(current)):
+    return calendar_model(period, today, origin=origin)
 
 
 @app.get("/calendar")

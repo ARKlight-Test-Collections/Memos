@@ -56,23 +56,14 @@
 @media(min-width:768px){
   #cal-panel{position:fixed;inset:0 0 0 auto;z-index:6;width:min(440px,48vw);background:var(--mu-canvas);padding:20px;overflow:auto;margin:0;border-left:var(--line);box-shadow:-4px 0 20px #0001}
 }
-#cal-grid.year{grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
-#cal-grid .cal-month{display:flex;min-width:0;align-items:stretch;justify-content:flex-start;flex-direction:column;gap:8px;padding:12px;border:1px solid var(--mu-line);background:var(--mu-surface);text-align:left}
-.cal-month strong{font-size:13px}
-.mini-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px}
-.mini-days span{display:flex;aspect-ratio:1;align-items:center;justify-content:center;border-radius:4px;color:var(--mu-text-secondary);font-size:10px;line-height:1}
-.mini-days .outside{opacity:.35}
-.mini-days .has-memos{background:var(--mu-selected);color:var(--mu-text)}
-.mini-days .today{background:var(--mu-primary);color:var(--mu-on-primary)}
 @media(min-width:768px){
   #calendar-view{min-height:calc(100dvh - 56px)}
   /* Reserve the 36px header, 4px gap and 2px grid border before dividing rows. */
-  #cal-grid:not(.year){flex:none;height:max(calc(100dvh - 98px),calc(32px + var(--weeks,6) * 88px));grid-template-rows:32px repeat(var(--weeks,6),minmax(88px,1fr))}
+  #cal-grid{flex:none;height:max(calc(100dvh - 98px),calc(32px + var(--weeks,6) * 88px));grid-template-rows:32px repeat(var(--weeks,6),minmax(88px,1fr))}
   #cal-grid .cal-cell{min-height:0}
 }
 @media(max-width:767px){
   #notebook[data-page=calendar] #timeline{padding:0 16px 24px}
   .cal-weekday{padding-left:6px}
   #cal-grid .cal-cell{min-height:56px;padding:6px;gap:4px}
-  #cal-grid.year{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 }

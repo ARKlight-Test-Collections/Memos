@@ -5,15 +5,18 @@
     <engineering>
       <worker model="gpt-6.2-astra" effort="high" files="backend/calendar_view.py tests/test_calendar_view.py">Resolve period and date navigation; six stdlib tests pass.</worker>
       <worker model="gpt-6.1-terra" effort="medium" files="frontend/components/calendar_view.py frontend/assets/calendar.css">Build responsive ARKlight shell; compile and verify element IDs.</worker>
+      <worker files="frontend/assets/year-picker.css">Responsive month heatmaps and picker styles.</worker>
     </engineering>
     <quality>
       <worker model="gpt-6.2-sol" effort="medium" files="tests/compare_calendar.py">Compare deep links, invalid dates, month boundaries and opening a memo against upstream. Passed both widths.</worker>
       <worker files="tests/calendar_day.py">Check date-specific creation, reload and draft isolation across calendar dates and Home.</worker>
       <reviewer access="read-only">Review startup and delayed saves. Lead scoped drafts by day and guarded navigation after async saves.</reviewer>
       <reviewer model="gpt-6.2-sol" effort="medium" access="read-only">Check browser integration for concrete regressions and report reproduction steps.</reviewer>
+      <worker files="tests/compare_year.py">Compare reference and port history. Lead extended coverage to keyboard navigation, leap day and direct visits.</worker>
+      <reviewer effort="low" access="read-only">Check ARKlight templates; lead used Link for modified clicks and Dialog for modal focus.</reviewer>
     </quality>
   </organization>
-  <calendar>FastAPI /api/calendar resolves browser-local dates. Python generates the date grid and Markdown excerpts, ARKlight supplies the day and weekday templates, and browser/calendar-previews.js fits excerpts, thumbnails and overflow to measured cells. Calendar creates use timezone-aware createTime. The year picker, mixed-author views and full attachment parity remain unverified. The excerpt worker stopped before reporting; the lead integrated and ran its tests.</calendar>
+  <calendar>FastAPI /api/calendar resolves browser-local dates. Python generates the date grid and Markdown excerpts, ARKlight supplies the day and weekday templates, and browser/calendar-previews.js fits excerpts, thumbnails and overflow to measured cells. Calendar creates use timezone-aware createTime. Year routes return the background month or day from origin with the year in one response. ARKlight supplies dialog and templates; browser/year-picker.js handles history, focus, placement and filtered memo marks. Heatmaps use CSS spans instead of upstream SVG paths. Pixel and performance parity, mixed-author views and full attachment parity remain unverified. The excerpt worker stopped before reporting; the lead integrated and ran its tests.</calendar>
   <goal>Match the sibling Memos checkout in UI, UX, performance and backend behavior. Author the app in Python with ARKlight and FastAPI. Prefer Python tests including Playwright.</goal>
   <reference path="../memos" revision="d45e355df" policy="read-only"/>
   <workflow>Work one feature at a time. Use disposable databases via MEMOS_DB. Compare at 1280 and 375 pixels. Preserve existing SQLite data. Update this file after each checkpoint.</workflow>
@@ -30,7 +33,8 @@
     <command result="captured original and port at 1280 and 375 pixels; see PORT-VS-ORIGINAL.md for timings and limitations" requires="MEMOS_REFERENCE">python tests/compare_checkpoint.py</command>
     <command result="passed">python3 -m unittest discover -s frontend/tests</command>
     <command result="passed">python3 frontend/build.py</command>
-    <command result="27 passed including nine excerpt tests">python -m unittest discover -s tests -v</command>
+    <command result="28 passed including nine excerpt tests">python -m unittest discover -s tests -v</command>
+    <command result="matched reference at 1280 and 375 px: year steps, month selection, Escape, Back/Forward, leap-day return, keyboard focus and direct year dismissal" requires="MEMOS_REFERENCE">python tests/compare_year.py</command>
     <command result="leap-day creation, reload, separate drafts, local attachment thumbnails and return to Home passed at 1280 and 375 px">python -m tests.calendar_day</command>
     <command result="matched upstream navigation and keyboard focus at both widths, desktop text/code/overflow and compact mobile text suppression" requires="MEMOS_REFERENCE">python tests/compare_calendar.py</command>
     <command result="passed at 1280 and 375 pixels">python tests/browser.py</command>

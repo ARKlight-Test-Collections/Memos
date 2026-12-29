@@ -1,7 +1,9 @@
-import { $, node, button } from "./dom.js";
+import { $, button } from "./dom.js";
+import { createYearPicker } from "./year-picker.js";
 import { observePreviews } from "./calendar-previews.js";
 
 export function createCalendar({ state, navigate, render, api, card, selectDraft, clone }) {
+  const picker = createYearPicker({navigate,clone});
   const previews = observePreviews();
   const narrow = matchMedia("(max-width:767px)");
   let calendarRequest = 0;
@@ -14,11 +16,14 @@ export function createCalendar({ state, navigate, render, api, card, selectDraft
     const today = isoDay(new Date());
     const period = location.pathname.split("/").slice(2).join("/");
     feed.replaceChildren();
-    const model = await api("calendar?"+new URLSearchParams({today,period}));
+    const params = new URLSearchParams({today,period});
+    const origin = history.state?.calendarDate || history.state?.calendarMonth;
+    if (origin) params.set("origin",origin.replaceAll("-","/"));
+    const route = await api("calendar?"+params);
+    const model = route.background || route;
     if (request !== calendarRequest || $("calendar-view").hidden) return;
-    if (model.path !== location.pathname) history.replaceState(null,"",model.path+location.search);
-    const year = model.mode === "year";
-    selectDraft(year ? null : model.date || (narrow.matches ? model.defaultDate : null));
+    if (route.path !== location.pathname) history.replaceState(null,"",route.path+location.search);
+    selectDraft(model.date || (narrow.matches ? model.defaultDate : null));
     const groups = new Map();
     for (const note of [...visible].sort((a,b)=>a.time-b.time || a.name.localeCompare(b.name))) {
       const key = isoDay(new Date(note.time));
@@ -27,9 +32,9 @@ export function createCalendar({ state, navigate, render, api, card, selectDraft
     }
     const monthPath = calPath(model.month);
     const title = $("cal-title");
-    title.textContent = year ? model.title : new Date(model.month+"-01T12:00:00")
+    title.textContent = new Date(model.month+"-01T12:00:00")
       .toLocaleDateString("en-US",{month:"long",year:"numeric"});
-    title.onclick = () => navigate(year ? monthPath : monthPath.slice(0,-3));
+    picker(route.mode === "year" ? route : null,model,groups,today);
     for (const key of ["prev","next","today"]) {
       const target = key === "today" && narrow.matches && model.month === today.slice(0,7)
         ? calPath(today) : model[key];
@@ -39,27 +44,10 @@ export function createCalendar({ state, navigate, render, api, card, selectDraft
     const restoreFocus = grid.contains(document.activeElement);
     previews.disconnect();
     grid.replaceChildren();
-    grid.classList.toggle("year",year);
     $("cal-panel").hidden = !state.calendarDate;
     // Keep the singleton composer mounted even when no day is selected.
     if ($("composer").parentNode !== $("cal-panel")) $("cal-memos").before($("composer"));
     $("cal-memos").replaceChildren();
-    if (year) {
-      for (const m of model.months) {
-        const choice = button("",()=>navigate(m.path),"cal-month");
-        const mini = node("div","","mini-days");
-        for (const key of m.weeks.flat()) {
-          const day = node("span",String(Number(key.slice(-2))));
-          day.classList.toggle("outside",calPath(key.slice(0,7)) !== m.path);
-          day.classList.toggle("today",key === today);
-          day.classList.toggle("has-memos",groups.has(key));
-          mini.append(day);
-        }
-        choice.append(node("strong",m.title),mini);
-        grid.append(choice);
-      }
-      return;
-    }
     grid.append(...clone(".cal-weekdays").children);
     const cells = model.weeks.flat();
     grid.style.setProperty("--weeks",model.weeks.length);

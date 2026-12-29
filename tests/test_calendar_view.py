@@ -67,6 +67,13 @@ class CalendarViewTests(unittest.TestCase):
             self.assertEqual(item, {"title": month["title"].split()[0], "path": month["path"],
                                     "weeks": month["weeks"]})
 
+    def test_year_preserves_origin_across_years(self):
+        model = calendar_model("2025", self.today, 1, origin="2024/02/29")
+        self.assertEqual(model["background"], self.model("2024/02/29", 1))
+        self.assertEqual(self.model("2026")["background"], self.model("2026/08"))
+        self.assertEqual(calendar_model("2025", self.today, origin="2024")["background"],
+                         self.model("2025/01"))
+
     def test_upper_year_grid_can_show_adjacent_january(self):
         self.assertEqual(self.model("9999")["months"][-1]["weeks"][-1][-1], "10000-01-01")
 

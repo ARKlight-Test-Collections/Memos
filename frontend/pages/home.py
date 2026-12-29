@@ -26,6 +26,7 @@ def home():
         title=TITLE,
         links=[{"rel":"icon","href":"/assets/favicon.svg"},
                {"rel":"stylesheet","href":"/assets/memos.css"},
-               {"rel":"stylesheet","href":"/assets/calendar.css"}],
+               {"rel":"stylesheet","href":"/assets/calendar.css"},
+               {"rel":"stylesheet","href":"/assets/year-picker.css"}],
         scripts=[{"type":"module", "src":"/assets/browser/main.js"}],
     )

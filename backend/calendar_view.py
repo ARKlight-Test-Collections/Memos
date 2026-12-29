@@ -50,7 +50,7 @@ def _adjacent(mode, year, month, step):
     return _path(y, m + 1) if 100 <= y <= 9999 else _path(year, month)
 
 
-def calendar_model(period: str, today: date, week_start: int = 0) -> dict:
+def calendar_model(period: str, today: date, week_start: int = 0, *, origin: str = "") -> dict:
     """Resolve a route suffix using the closable day panel's navigation rules."""
     mode, value = _resolve(period, today)
     year, month = value.year, value.month
@@ -72,7 +72,7 @@ def calendar_model(period: str, today: date, week_start: int = 0) -> dict:
     else:
         path, title = _path(year, month), f"{_MONTHS[month]} {year}"
 
-    return {
+    model = {
         "path": path,
         "mode": mode,
         "title": title,
@@ -85,3 +85,8 @@ def calendar_model(period: str, today: date, week_start: int = 0) -> dict:
         "weeks": months[month - 1]["weeks"] if months else _weeks(grid, year, month),
         "months": months,
     }
+    if mode == "year":
+        # A year is an overlay, even on a direct visit with no history entry.
+        background = origin if origin and _resolve(origin, today)[0] != "year" else f"{year:04d}/{month:02d}"
+        model["background"] = calendar_model(background, today, week_start)
+    return model

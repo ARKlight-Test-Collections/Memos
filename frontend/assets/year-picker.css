@@ -1,0 +1,32 @@
+/* Year picker: placement is supplied by the popover's caller. */
+#cal-picker{
+  position:fixed;inset:auto;margin:0;
+  box-sizing:border-box;width:30rem;max-width:calc(100vw - 1.5rem);max-height:calc(100dvh - 1.5rem);
+  overflow:auto;overscroll-behavior:contain;padding:0;border:1px solid var(--mu-edge);
+  border-radius:var(--mu-radius-lg);background:var(--mu-surface);color:var(--mu-text);
+  box-shadow:var(--mu-menu-depth);
+}
+#cal-picker::backdrop{background:transparent}
+#cal-picker a{text-decoration:none}
+#year-title{margin:0}
+#cal-title::after{content:"";width:16px;height:16px;background:currentColor;mask:var(--i-chevron-down) center/contain no-repeat}
+#cal-picker .year-header{position:sticky;top:0;z-index:1;display:flex;align-items:center;gap:4px;padding:8px 16px 4px;background:var(--mu-surface)}
+#year-title{order:-1;flex:1;min-width:0;padding-inline-start:8px;font-size:16px;line-height:24px;font-weight:600;font-variant-numeric:tabular-nums}
+#cal-picker :is(#year-prev,#year-next){display:inline-flex;width:24px;height:24px;align-items:center;justify-content:center;padding:0;border:0;border-radius:var(--mu-radius-md);background:transparent;color:var(--mu-text);cursor:pointer}
+#cal-picker :is(#year-prev,#year-next):hover{background:var(--mu-hover)}
+#cal-picker :is(#year-prev,#year-next,.cal-month):focus-visible{outline:2px solid var(--mu-focus);outline-offset:-2px}
+#year-months{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:6px;padding:0 16px 8px}
+#cal-picker #year-months .cal-month{display:flex;box-sizing:border-box;width:100%;max-width:112px;min-width:0;align-items:flex-start;flex-direction:column;gap:4px;padding:7px;border:1px solid transparent;border-radius:var(--mu-radius-md);background:transparent;color:var(--mu-text-secondary);text-align:start;cursor:pointer}
+#cal-picker #year-months .cal-month:hover{background:color-mix(in oklab,var(--mu-hover) 65%,transparent);color:var(--mu-text)}
+#cal-picker #year-months .cal-month:active{background:var(--mu-hover);color:var(--mu-text)}
+#cal-picker .cal-month strong{display:flex;max-width:100%;align-items:center;gap:4px;overflow:hidden;font-size:13px;line-height:18px;font-weight:500;text-overflow:ellipsis;white-space:nowrap}
+#cal-picker #year-months .cal-month:has([data-level]){color:var(--mu-text)}
+#cal-picker .cal-month[aria-current="true"] strong::after{content:"✓";flex:none;font-size:12px}
+#cal-picker .mini-days{display:grid;width:100%;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px}
+#cal-picker .mini-days span{display:block;position:relative;aspect-ratio:1;border-radius:2px;background:transparent;color:transparent;font-size:0}
+#cal-picker .mini-days span:not(.outside)::before{position:absolute;inset:30%;border-radius:50%;background:var(--mu-edge);content:""}
+#cal-picker .mini-days span[data-level]::before{inset:0;border-radius:2px;background:var(--mu-text-secondary)}
+#cal-picker .mini-days span.today:not(.outside)::before{inset:0;border-radius:2px;background:var(--mu-primary)}
+
+@media(min-width:351px){#year-months{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(min-width:541px){#year-months{grid-template-columns:repeat(4,minmax(0,1fr))}}

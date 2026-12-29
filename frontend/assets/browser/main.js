@@ -67,6 +67,12 @@ function route() {
   if (!$("calendar-view").hidden && /^\/calendar(?:\/|$)/.test(location.pathname)) render();
   else clear();
 }
-function navigate(path) { history.pushState(null,"",path); route(); }
+function navigate(path, {replace = false, data = null} = {}) {
+  history[replace ? "replaceState" : "pushState"](data,"",path);
+  route();
+}
+window.addEventListener("popstate", () => {
+  if (!/^\/calendar\/\d{4}$/.test(location.pathname)) $("cal-picker").close();
+});
 window.onpopstate = route;
 resume();

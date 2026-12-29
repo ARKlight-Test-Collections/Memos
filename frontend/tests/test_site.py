@@ -18,12 +18,13 @@ class NotebookBuild(unittest.TestCase):
                 cwd=frontend, check=True,
             )
             html = (output / "index.html").read_text()
-            for asset in ("/styles.css", "/arklight.js", "/assets/calendar.css"):
+            for asset in ("/styles.css", "/arklight.js", "/assets/calendar.css", "/assets/year-picker.css"):
                 self.assertIn(f'"{asset}"', html)
                 self.assertTrue((output / asset.lstrip("/")).is_file())
-            for name in ("calendar-view", "cal-grid", "cal-panel", "cal-memos"):
+            for name in ("calendar-view", "cal-grid", "cal-panel", "cal-memos",
+                         "cal-picker", "year-title", "year-prev", "year-next", "year-months"):
                 self.assertEqual(html.count(f'id="{name}"'), 1)
-            for name in ("cal-cell", "cal-num", "cal-preview"):
+            for name in ("cal-cell", "cal-num", "cal-preview", "cal-month", "mini-days", "mini-day"):
                 self.assertEqual(html.count(f'class="{name}"'), 1)
             self.assertEqual(html.count('class="cal-weekday"'), 7)
             for target in ("editor", "edit-editor"):

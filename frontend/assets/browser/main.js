@@ -33,7 +33,7 @@ const {inline, edit, detachEdit, selectDraft, writeDraft} = createEditor({
 });
 const {locate, mapPage} = createMap({api, navigate, render});
 const card = createCards({state, clone, inline, edit, mutate, update, filterTag, locate});
-const calendarPage = createCalendar({state, navigate, render, api, card, selectDraft});
+const calendarPage = createCalendar({state, navigate, render, api, card, selectDraft, clone});
 const {loadViews, viewsPage} = createViews({state, api, navigate, render, clear});
 const attachmentsPage = createAttachments({api, drawer, render});
 const pages = {"/views":["Views",viewsPage],"/attachments":["Attachments",attachmentsPage],"/map":["Map",mapPage]};

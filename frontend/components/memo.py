@@ -3,6 +3,7 @@
 
 
 from components.editor import MemoEditor
+from components.calendar_view import calendar_day_template
 
 
 def delete_dialog():
@@ -45,6 +46,7 @@ def memo_templates():
     # Descendants use classes so copies never duplicate a document ID.
     return Container(
         MemoEditor(inline=True),
+        calendar_day_template(),
         Article(
             Span("", class_name="pinned-mark", role="img", aria_label="Pinned"),
             Header(Link("", href="/", class_name="timestamp"), action_menu()),

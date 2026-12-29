@@ -35,6 +35,13 @@ def exercise(browser, origin, width, upstream):
             post("/api/memos", {"content": marker})
             page.goto("/")
         expect(page.locator("article").filter(has_text=marker).first).to_be_visible()
+        for index, content in enumerate(["**Train** [tickets](https://example.org)", "```py\nprint(7)\n```",
+                                         *[f"Plan {i}\n\nextra" for i in range(8)]]):
+            day = min(index + 10, 12)
+            memo = {"content":content, "createTime":f"2024-12-{day}T08:{index:02}:00Z"}
+            if upstream:
+                memo["visibility"] = "PRIVATE"
+            post("/api/memos", memo)
 
         title = page.locator("button[aria-label] .mu-button-label" if upstream else "#cal-title")
         paths = []
@@ -46,6 +53,24 @@ def exercise(browser, origin, width, upstream):
 
         page.goto("/calendar/2024/12")
         check("2024/12", "December 2024")
+        def cell_for(day):
+            attr = "data-calendar-date" if upstream else "data-date"
+            return page.locator(f'[{attr}="2024-12-{day}"]')
+
+        if width >= 768:
+            expect(cell_for(10)).to_contain_text("Train tickets")
+            expect(cell_for(10)).not_to_contain_text("https://")
+            expect(cell_for(11)).to_contain_text("print(7)")
+            expect(cell_for(12)).to_contain_text("more")
+            expect(cell_for(12)).not_to_contain_text("extra")
+            paths.extend(cell_for(day).inner_text().splitlines() for day in (10,11,12))
+        else:
+            expect(cell_for(10)).not_to_contain_text("Train")
+            if not upstream:
+                expect(cell_for(10).locator(".cal-mark")).to_be_visible()
+        cell_for(10).focus()
+        page.keyboard.press("ArrowRight")
+        expect(cell_for(11)).to_be_focused()
         page.locator('a[aria-label="Next month"]' if upstream else "#cal-next").click()
         check("2025/01", "January 2025")
         page.locator('a[aria-label="Previous month"]' if upstream else "#cal-prev").click()

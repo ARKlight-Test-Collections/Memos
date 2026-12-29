@@ -1,6 +1,8 @@
 import { $, node, button } from "./dom.js";
+import { observePreviews } from "./calendar-previews.js";
 
-export function createCalendar({ state, navigate, render, api, card, selectDraft }) {
+export function createCalendar({ state, navigate, render, api, card, selectDraft, clone }) {
+  const previews = observePreviews();
   const narrow = matchMedia("(max-width:767px)");
   let calendarRequest = 0;
   const isoDay = d => [String(d.getFullYear()).padStart(4,"0"),
@@ -18,7 +20,7 @@ export function createCalendar({ state, navigate, render, api, card, selectDraft
     const year = model.mode === "year";
     selectDraft(year ? null : model.date || (narrow.matches ? model.defaultDate : null));
     const groups = new Map();
-    for (const note of [...visible].sort((a,b)=>a.time-b.time)) {
+    for (const note of [...visible].sort((a,b)=>a.time-b.time || a.name.localeCompare(b.name))) {
       const key = isoDay(new Date(note.time));
       if (!groups.has(key)) groups.set(key,[]);
       groups.get(key).push(note);
@@ -35,6 +37,7 @@ export function createCalendar({ state, navigate, render, api, card, selectDraft
     }
     const grid = $("cal-grid");
     const restoreFocus = grid.contains(document.activeElement);
+    previews.disconnect();
     grid.replaceChildren();
     grid.classList.toggle("year",year);
     $("cal-panel").hidden = !state.calendarDate;
@@ -57,22 +60,26 @@ export function createCalendar({ state, navigate, render, api, card, selectDraft
       }
       return;
     }
-    for (const name of ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"]) grid.append(node("span",name,"cal-weekday"));
+    grid.append(...clone(".cal-weekdays").children);
     const cells = model.weeks.flat();
+    grid.style.setProperty("--weeks",model.weeks.length);
+    let peak = 1;
+    for (const entries of groups.values()) peak = Math.max(peak,entries.length);
     for (const key of cells) {
-      const cell = button("",()=>navigate(calPath(key)),"cal-cell");
+      const cell = clone(".cal-cell");
+      cell.append(clone(".cal-num"),clone(".cal-preview"));
+      cell.onclick = () => navigate(calPath(key));
       cell.dataset.date = key;
       cell.tabIndex = key === (state.calendarDate || model.defaultDate) ? 0 : -1;
       cell.classList.toggle("today",key === today);
       cell.classList.toggle("selected",key === state.calendarDate);
       cell.classList.toggle("outside",!key.startsWith(model.month));
-      cell.append(node("span",String(Number(key.slice(-2))),"cal-num"));
+      cell.querySelector(".cal-num").textContent = Number(key.slice(-2));
+      if (state.calendarDate === key) cell.setAttribute("aria-current","page");
       const entries = groups.get(key) || [];
       cell.ariaLabel = key+" · "+entries.length+" memos";
-      if (entries.length) cell.classList.add("has-memos");
-      if (!narrow.matches) for (const n of entries.slice(0,2)) {
-        cell.append(node("span",n.content.trim().slice(0,120),"cal-excerpt"));
-      }
+      cell.dataset.level = Math.ceil(entries.length * 4 / peak);
+      if (entries.length && key.startsWith(model.month)) previews.observe(cell,entries);
       grid.append(cell);
     }
     grid.onkeydown = e => {

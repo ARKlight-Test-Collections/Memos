@@ -1,6 +1,19 @@
 # include <stdlib.ARKlight>
 
 
+def calendar_day_template():
+    # ARKlight buttons accept only text. The browser moves these siblings inside the button.
+    return Container(
+        Button("", type="button", class_name="cal-cell"),
+        Span("", class_name="cal-num"),
+        Span("", class_name="cal-preview", aria_hidden="true"),
+        Container(*[Span(name, class_name="cal-weekday") for name in
+                    ("Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat")],
+                  class_name="cal-weekdays"),
+        class_name="cal-template",
+    )
+
+
 def calendar_view():
     return Container(
         Container(

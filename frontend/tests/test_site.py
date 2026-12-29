@@ -23,6 +23,9 @@ class NotebookBuild(unittest.TestCase):
                 self.assertTrue((output / asset.lstrip("/")).is_file())
             for name in ("calendar-view", "cal-grid", "cal-panel", "cal-memos"):
                 self.assertEqual(html.count(f'id="{name}"'), 1)
+            for name in ("cal-cell", "cal-num", "cal-preview"):
+                self.assertEqual(html.count(f'class="{name}"'), 1)
+            self.assertEqual(html.count('class="cal-weekday"'), 7)
             for target in ("editor", "edit-editor"):
                 self.assertEqual(html.count(f'aria-controls="{target}"'), 6)
             self.assertEqual(html.count('aria-keyshortcuts="Control+K Meta+K"'), 2)

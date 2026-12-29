@@ -25,6 +25,8 @@ More → Edit opens the editor inside the memo. The composer and each memo have 
 
 Open Calendar to browse months or go straight to a day, for example `/calendar/2024/02/29`. Saving there uses the selected local date with the current time of day. Home and each calendar date have separate drafts in this browser.
 
+Calendar previews use the available cell height. A single memo can show multiple lines; busy days show first lines in chronological order and a count of additional previews. Narrow cells show a compact mark or photo. Open a date to read the full memos.
+
 ## Verification
 
 Use disposable databases. Browser tests create accounts and notes. The comparison also provisions an administrator on a fresh upstream instance. Never point it at real data.

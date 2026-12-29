@@ -10,8 +10,10 @@ from urllib.parse import quote, urlencode
 
 from markdown_it import MarkdownIt
 from markdown_it.renderer import RendererHTML
+from markdown_it.rules_block.fence import make_fence_rule
 from markdown_it.rules_core import StateCore
 from markdown_it.token import Token
+from markdown_it.tree import SyntaxTreeNode
 
 
 # Generated from markdown/parser/tag_unicode_tables.go (Memos d45e355df).
@@ -395,9 +397,122 @@ class _CardTree(HTMLParser):
         self.stack[-1].append(text)
 
 
+_note_label = re.compile(r"\[\^(?:[^\]\s\\]|\\.)+\]")
+_note_definition = re.compile(_note_label.pattern + r":[ \t]?")
+_alert_line = re.compile(r"^\[!(?:note|tip|important|warning|caution)\][ \t]*(?:\n|$)", re.I)
+
+
+def _excerpt_note(state, start, end, silent):
+    if state.is_code_block(start):
+        return False
+    first = state.getLines(start, start + 1, state.blkIndent, False)
+    label = _note_definition.match(first.lstrip(" "))
+    if not label:
+        return False
+    if silent:
+        return True
+    last = start + 1
+    for row in range(last, end):
+        if state.isEmpty(row):
+            continue
+        if state.sCount[row] <= state.blkIndent:
+            break
+        last = row + 1
+    body = state.getLines(start + 1, last, state.blkIndent, False)
+    token = state.push("excerpt_note", "", 0)
+    token.content = first.lstrip(" ")[label.end():] + "\n" + re.sub(r"^(?: {1,4}|\t)", "", body, flags=re.M)
+    state.line = last
+    return True
+
+
+def _excerpt_inline(state, silent):
+    start = state.pos
+    if state.src[start] == "[":
+        match = _note_label.match(state.src, start, state.posMax)
+        if not match:
+            return False
+        state.pos = match.end()  # The label itself is never prose.
+        return True
+    if state.src[start] != "$":
+        return False
+    match = re.match(r"(\$+)(?!\$)(.+?)(?<!\$)\1(?!\$)", state.src[start:state.posMax], re.S)
+    if not match:
+        return False
+    stop = start + match.end()
+    if match[1] == "$" and (match[2][0].isspace() or match[2][-1].isspace()
+                             or state.src[stop:stop+1] in tuple("0123456789")):
+        return False
+    if not silent:
+        state.push("excerpt_math", "", 0).content = match[2]
+    state.pos = stop
+    return True
+
+
+# Only for syntax where the calendar and safe HTML renderer need different
+# tokens. This parser never renders, so even an unsafe link can yield its label.
+_excerpt_md = MarkdownIt("commonmark", {"html": True}).enable(["table", "strikethrough"]).disable("lheading")
+_excerpt_md.validateLink = lambda url: True
+_excerpt_md.block.ruler.before("reference", "excerpt_note", _excerpt_note, {"alt": ["paragraph", "reference"]})
+_excerpt_md.block.ruler.before("fence", "excerpt_math", make_fence_rule(
+    markers=("$",), min_markers=2, token_type="excerpt_math", disallow_marker_in_info=("$",),
+), {"alt": ["paragraph", "reference", "blockquote", "list"]})
+_excerpt_md.inline.add_terminator_char("$")
+_excerpt_md.inline.ruler.before("link", "excerpt_inline", _excerpt_inline)
+
+
+def _excerpt_text(node, env, note_depth=0):
+    kind = node.type
+    if kind in ("text", "code_inline", "memo_tag", "mention", "excerpt_math"):
+        return node.content
+    if kind in ("fence", "code_block"):
+        return node.content.removesuffix("\n")
+    if kind in ("softbreak", "hardbreak"):
+        return "\n"
+    if kind in ("image", "html_inline", "html_block", "hr"):
+        return ""
+    if kind == "excerpt_note":
+        if note_depth >= _excerpt_md.options["maxNesting"]:
+            return ""
+        body = _excerpt_md.parse(node.content, env.copy())
+        return _excerpt_text(SyntaxTreeNode(body), env, note_depth + 1)
+
+    separator = "" if kind in ("inline", "strong", "em", "s", "link") else "\n"
+    text = separator.join(_excerpt_text(child, env, note_depth) for child in node.children)
+    if kind == "list_item" and node.children and node[0].type == "paragraph" and _task.match(node[0][0].content):
+        return _task.sub("", text, count=1)
+    if kind == "blockquote" and node.children and node[0].type == "paragraph":
+        inline = node[0][0]
+        if inline.children and inline[0].type == "text" and _alert_line.match(inline[0].content):
+            return _alert_line.sub("", text, count=1)
+    return text
+
+
+def _calendar_excerpt(content, tokens):
+    env = {}
+    if (any(trigger in content for trigger in ("<", "[^", "$", "](" , "]:"))
+            or any(t.type == "heading_open" and t.markup in ("=", "-") for t in tokens)):
+        tokens = _excerpt_md.parse(content, env)
+    parts = []
+    is_code = False
+    for block in SyntaxTreeNode(tokens).children:
+        if text := _excerpt_text(block, env).strip():
+            if not parts:
+                is_code = block.type in ("fence", "code_block")
+            parts.append(text)
+    if not parts:
+        return None
+    text = "\n".join(parts)
+    # JS measures the cap in UTF-16 units; don't emit a lone surrogate in JSON.
+    units = text.encode("utf-16-le")
+    if len(units) > 560:
+        text = units[:560].decode("utf-16-le", errors="ignore").rstrip() + "…"
+    return {"text": text, "isCode": is_code}
+
+
 def card_content(content):
     tokens = _md.parse(content)
     result = _metadata(tokens)
+    result["calendarExcerpt"] = _calendar_excerpt(content, tokens)
     tree = _CardTree()
     tree.feed(_html(tokens))
     tree.close()

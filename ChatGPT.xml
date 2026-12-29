@@ -13,7 +13,7 @@
       <reviewer model="gpt-6.2-sol" effort="medium" access="read-only">Check browser integration for concrete regressions and report reproduction steps.</reviewer>
     </quality>
   </organization>
-  <calendar>FastAPI /api/calendar resolves browser-local dates. Calendar routes accept year/month/day; Python generates the date grid, browser code groups loaded private memos. Calendar creates use timezone-aware createTime. Test with disposable databases before claiming parity. Year picker layout, excerpts, attachments and mixed-author views are not equivalent yet. Earlier browser results below predate this calendar change.</calendar>
+  <calendar>FastAPI /api/calendar resolves browser-local dates. Python generates the date grid and Markdown excerpts, ARKlight supplies the day and weekday templates, and browser/calendar-previews.js fits excerpts, thumbnails and overflow to measured cells. Calendar creates use timezone-aware createTime. The year picker, mixed-author views and full attachment parity remain unverified. The excerpt worker stopped before reporting; the lead integrated and ran its tests.</calendar>
   <goal>Match the sibling Memos checkout in UI, UX, performance and backend behavior. Author the app in Python with ARKlight and FastAPI. Prefer Python tests including Playwright.</goal>
   <reference path="../memos" revision="d45e355df" policy="read-only"/>
   <workflow>Work one feature at a time. Use disposable databases via MEMOS_DB. Compare at 1280 and 375 pixels. Preserve existing SQLite data. Update this file after each checkpoint.</workflow>
@@ -30,9 +30,9 @@
     <command result="captured original and port at 1280 and 375 pixels; see PORT-VS-ORIGINAL.md for timings and limitations" requires="MEMOS_REFERENCE">python tests/compare_checkpoint.py</command>
     <command result="passed">python3 -m unittest discover -s frontend/tests</command>
     <command result="passed">python3 frontend/build.py</command>
-    <command result="18 passed">python -m unittest discover -s tests -v</command>
-    <command result="leap-day creation, reload, separate drafts and return to Home passed at 1280 and 375 px">python -m tests.calendar_day</command>
-    <command result="matched upstream navigation and memo visibility at 1280 and 375 px" requires="MEMOS_REFERENCE">python tests/compare_calendar.py</command>
+    <command result="27 passed including nine excerpt tests">python -m unittest discover -s tests -v</command>
+    <command result="leap-day creation, reload, separate drafts, local attachment thumbnails and return to Home passed at 1280 and 375 px">python -m tests.calendar_day</command>
+    <command result="matched upstream navigation and keyboard focus at both widths, desktop text/code/overflow and compact mobile text suppression" requires="MEMOS_REFERENCE">python tests/compare_calendar.py</command>
     <command result="passed at 1280 and 375 pixels">python tests/browser.py</command>
     <command result="passed at 1280 and 375 pixels including restored draft conflict, nested bold/italic and inline editor isolation">python tests/editor.py</command>
     <command result="passed at 1280 and 375 pixels">python tests/tasks.py</command>

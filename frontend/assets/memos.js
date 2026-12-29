@@ -88,6 +88,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (user && user.id !== account.id) return location.reload();
     user = account;
     form.hidden = true;
+    $("composer").hidden = true;
     $("notebook").hidden = false;
     $("storage").textContent = user.username;
     status("Loading…");
@@ -101,7 +102,7 @@ document.addEventListener("DOMContentLoaded", () => {
       } while (cursor);
     }
     notes = rows;
-    editor.value = readDraft(null)?.text ?? "";
+    selectDraft(null, true);
     status("");
     route();
   }
@@ -199,8 +200,14 @@ document.addEventListener("DOMContentLoaded", () => {
   const commit = inline.querySelector("#edit-save");
   let original;
 
-  function keyFor(note) {
-    return "memos.draft.v1:" + user.id + ":" + (note ? "edit:"+note.id : "new:home");
+  function selectDraft(date, force=false) {
+    if (!force && date === calendarDate) return;
+    calendarDate = date;
+    editor.value = readDraft(null)?.text ?? "";
+  }
+  function keyFor(note, date=calendarDate) {
+    const scope = date ? "new:calendar:"+date : "new:home";
+    return "memos.draft.v1:" + user.id + ":" + (note ? "edit:"+note.id : scope);
   }
   function readDraft(note) {
     try {
@@ -210,10 +217,10 @@ document.addEventListener("DOMContentLoaded", () => {
   }
   // Memos serializes a final paragraph terminator outside the editable text.
   const editorText = note => (note?.content ?? "").replace(/\n$/, "");
-  function writeDraft(note, text) {
+  function writeDraft(note, text, date=calendarDate) {
     if (!user) return;
     try {
-      const key = keyFor(note);
+      const key = keyFor(note,date);
       if (text === undefined || text === editorText(note)) localStorage.removeItem(key);
       else localStorage.setItem(key,JSON.stringify({text, updated:note?.updateTime}));
     } catch { status("Part of this draft may be lost. Save it before leaving this page."); }
@@ -274,13 +281,15 @@ document.addEventListener("DOMContentLoaded", () => {
     }
     async function save() {
       if (busy || submit.disabled || (isEdit && !original)) return;
+      if (!isEdit && container.hidden) return;
+      const submittedDate = calendarDate, submittedRoute = navigation;
       if (!input.value.trim()) return status("Write something before saving.");
       const content = input.value + "\n";
       input.readOnly = true;
       try {
         const payload = {content};
-        if (!isEdit && calendarDate) {
-          const stamp = new Date(calendarDate+"T12:00:00");
+        if (!isEdit && submittedDate) {
+          const stamp = new Date(submittedDate+"T12:00:00");
           const now = new Date();
           stamp.setHours(now.getHours(),now.getMinutes(),now.getSeconds(),0);
           payload.createTime = stamp.toISOString();
@@ -288,8 +297,9 @@ document.addEventListener("DOMContentLoaded", () => {
         if (!await mutate(isEdit ? original : null,payload,isEdit ? "PATCH":"POST")) return;
         if (isEdit) closeEdit();
         else {
-          writeDraft(null);
-          editor.value = "";
+          writeDraft(null,undefined,submittedDate);
+          if (submittedDate === calendarDate) editor.value = "";
+          if (submittedRoute !== navigation || submittedDate !== calendarDate) return;
           if (detail) navigate("/");
           else clear();
           editor.focus();
@@ -661,7 +671,7 @@ document.addEventListener("DOMContentLoaded", () => {
     $("insights").hidden = calendar;
     $("calendar").classList.toggle("active",calendar);
     if (!calendar) {
-      calendarDate = null;
+      selectDraft(null);
       $("cal-memos").replaceChildren();
       if ($("composer").parentNode !== $("timeline")) $("status").before($("composer"));
     }
@@ -706,6 +716,7 @@ document.addEventListener("DOMContentLoaded", () => {
   }
   function clear() { viewIds = null; resetFilters(); render(); }
   function route() {
+    navigation++;
     drawer(false);
     if (location.pathname !== "/") newest = null;
     if (editing && !busy) {
@@ -730,7 +741,7 @@ document.addEventListener("DOMContentLoaded", () => {
   });
   let viewIds = null;
   const narrow = matchMedia("(max-width:767px)");
-  let calendarDate = null, calendarRequest = 0;
+  let calendarDate = null, calendarRequest = 0, navigation = 0;
   const isoDay = d => [String(d.getFullYear()).padStart(4,"0"),
     String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-");
   const calPath = key => "/calendar/"+key.replaceAll("-","/");
@@ -744,7 +755,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (request !== calendarRequest || $("calendar-view").hidden) return;
     if (model.path !== location.pathname) history.replaceState(null,"",model.path+location.search);
     const year = model.mode === "year";
-    calendarDate = year ? null : model.date || (narrow.matches ? model.defaultDate : null);
+    selectDraft(year ? null : model.date || (narrow.matches ? model.defaultDate : null));
     const groups = new Map();
     for (const note of [...visible].sort((a,b)=>a.time-b.time)) {
       const key = isoDay(new Date(note.time));

@@ -7,7 +7,9 @@
       <worker model="gpt-6.1-terra" effort="medium" files="frontend/components/calendar_view.py frontend/assets/calendar.css">Build responsive ARKlight shell; compile and verify element IDs.</worker>
     </engineering>
     <quality>
-      <worker model="gpt-6.2-sol" effort="medium" files="tests/compare_calendar.py">Compare deep links, invalid dates, month boundaries and opening a memo against upstream. Browser run pending.</worker>
+      <worker model="gpt-6.2-sol" effort="medium" files="tests/compare_calendar.py">Compare deep links, invalid dates, month boundaries and opening a memo against upstream. Passed both widths.</worker>
+      <worker files="tests/calendar_day.py">Check date-specific creation, reload and draft isolation across calendar dates and Home.</worker>
+      <reviewer access="read-only">Review startup and delayed saves. Lead scoped drafts by day and guarded navigation after async saves.</reviewer>
       <reviewer model="gpt-6.2-sol" effort="medium" access="read-only">Check browser integration for concrete regressions and report reproduction steps.</reviewer>
     </quality>
   </organization>
@@ -26,7 +28,9 @@
     <command result="captured original and port at 1280 and 375 pixels; see PORT-VS-ORIGINAL.md for timings and limitations" requires="MEMOS_REFERENCE">python tests/compare_checkpoint.py</command>
     <command result="passed">python3 -m unittest discover -s frontend/tests</command>
     <command result="passed">python3 frontend/build.py</command>
-    <command result="12 passed">python -m unittest discover -s tests -v</command>
+    <command result="18 passed">python -m unittest discover -s tests -v</command>
+    <command result="leap-day creation, reload, separate drafts and return to Home passed at 1280 and 375 px">python -m tests.calendar_day</command>
+    <command result="matched upstream navigation and memo visibility at 1280 and 375 px" requires="MEMOS_REFERENCE">python tests/compare_calendar.py</command>
     <command result="passed at 1280 and 375 pixels">python tests/browser.py</command>
     <command result="passed at 1280 and 375 pixels including restored draft conflict, nested bold/italic and inline editor isolation">python tests/editor.py</command>
     <command result="passed at 1280 and 375 pixels">python tests/tasks.py</command>

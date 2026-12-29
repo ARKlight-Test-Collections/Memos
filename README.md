@@ -23,6 +23,8 @@ Enter starts a paragraph. Shift+Enter inserts a line break. Ctrl/Cmd+Enter saves
 
 More → Edit opens the editor inside the memo. The composer and each memo have separate text drafts stored in this browser under your account ID. Cancel discards the edit draft. Reopen Edit after a reload to recover unsaved text. If the memo has changed, choose which version to keep before saving. Drafts remain on this device after logout.
 
+Open Calendar to browse months or go straight to a day, for example `/calendar/2024/02/29`. Saving there uses the selected local date with the current time of day. Home and each calendar date have separate drafts in this browser.
+
 ## Verification
 
 Use disposable databases. Browser tests create accounts and notes. The comparison also provisions an administrator on a fresh upstream instance. Never point it at real data.
@@ -34,6 +36,8 @@ python3 -m unittest discover -s frontend/tests
 .venv/bin/python -m playwright install chromium
 .venv/bin/python tests/browser.py
 .venv/bin/python tests/editor.py
+.venv/bin/python -m tests.calendar_day
+MEMOS_REFERENCE=/absolute/path/to/memos .venv/bin/python tests/compare_calendar.py
 MEMOS_REFERENCE=/absolute/path/to/memos .venv/bin/python tests/compare_formatting.py
 MEMOS_REFERENCE=/absolute/path/to/memos .venv/bin/python tests/compare_lists.py
 .venv/bin/python tests/tasks.py

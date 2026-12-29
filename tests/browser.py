@@ -81,7 +81,8 @@ def run(scenario=notebook):
         sock.bind(("127.0.0.1", 0))
         origin = f"http://127.0.0.1:{sock.getsockname()[1]}"
         server = subprocess.Popen(
-            [sys.executable, "-m", "uvicorn", "server:app", "--fd", str(sock.fileno()), "--log-level", "warning"],
+            [sys.executable, "-m", "uvicorn", "server:app", "--ws", "none",
+             "--fd", str(sock.fileno()), "--log-level", "warning"],
             cwd=Path(__file__).resolve().parents[1], pass_fds=(sock.fileno(),),
             env=dict(os.environ, MEMOS_DB=str(Path(folder) / "browser.sqlite")),
         )

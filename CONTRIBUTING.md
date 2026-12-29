@@ -53,7 +53,7 @@ printf 'Screenshots: %s\n' "$capture_dir"
 
 This compares picker bounds and lossless PNG bytes for 2024 and 2025 at both widths. Full pages are saved for inspection, not asserted equal. If a comparison fails, inspect the pair, record the browser version and repeat with a new directory. Do not silently relax the assertion or present a matching crop as full-page parity.
 
-**Benchmark:** `python tests/compare_checkpoint.py` uses the same environment and **overwrites** the four tracked images in `docs/comparison/`. Run it only when intentionally refreshing the historical comparison. Keep its table and screenshots from the same run. The older `.cjs` scripts are historical; prefer Python for new coverage.
+**Benchmark:** `python tests/compare_checkpoint.py` uses the same environment and **overwrites** the 12 tracked Home screenshots in `docs/comparison/` (empty, writing and saved at both widths in both apps). Keep the timing table and screenshots from the same run. The older `.cjs` scripts are historical; prefer Python for new coverage.
 
 ## Patch checklist
 

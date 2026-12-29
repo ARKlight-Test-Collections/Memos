@@ -6,6 +6,10 @@ A Python-first port of [Memos](https://github.com/usememos/memos/tree/d45e355df)
 
 [Try the notebook](#quick-start) · [Feature status](PORT-VS-ORIGINAL.md) · [Roadmap](docs/implementation/plan.md) · [ARKlight audit](docs/arklight-audit.md) · [Contributing](CONTRIBUTING.md)
 
+[![Home with a saved memo in the ARKlight port](docs/comparison/port-1280.png)](PORT-VS-ORIGINAL.md#home-comparison)
+
+[Mobile preview](docs/comparison/port-375.png) · [Compare empty, writing and saved states](PORT-VS-ORIGINAL.md#home-comparison)
+
 ## Quick start
 
 Tested with Python 3.12 on Linux. Run these commands from the repository root in a POSIX shell. No Node toolchain or upstream checkout is required to run the port.

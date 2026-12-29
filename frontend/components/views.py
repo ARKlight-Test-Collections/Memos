@@ -1,6 +1,22 @@
 # include <stdlib.ARKlight>
 
 
+def view_templates():
+    def row(delete_label):
+        return Container(
+            Button("", type="button", class_name="view-open"),
+            Button(delete_label, type="button", class_name="view-delete"),
+            class_name="view-row",
+        )
+
+    return Container(
+        Container(row("×"), class_name="view-sidebar"),
+        Container(row("Delete"), class_name="view-actions"),
+        Container(Heading("Manage", level=2), class_name="view-form view-manager"),
+        class_name="view-templates",
+    )
+
+
 def view_editor():
     examples = [
         ("Pinned", "pinned"),

@@ -4,7 +4,7 @@ The [release scope](../proposal/scope.md) defines what belongs in this milestone
 
 ## Work queue
 
-- [ ] **Home and navigation first.** Capture fresh empty, populated and editing states. Compare the sidebar, mobile drawer, composer, memo actions, typography, theme and keyboard focus. The [old screenshots](../../PORT-VS-ORIGINAL.md) predate the current shell.
+- [ ] **Home and navigation first.** Use the [empty, writing and saved screenshots](../../PORT-VS-ORIGINAL.md) to compare the sidebar, composer, memo actions and typography. Still check the open mobile drawer, inline editing, theme changes and keyboard focus.
 - [ ] **Editor fidelity.** Compare selection, paste, IME input, contextual formatting, mixed lists, inline links, undo and redo. The current editor is a textarea. Matching Markdown is only one check.
 - [ ] **Recovery and lifecycle.** Compare reloads, account switches, expiry, stale revisions, failure during save, metadata and file drafts. Recheck pin, archive, restore, delete and detail redirects against upstream with Python Playwright.
 - [ ] **Organization.** Check tag trees, saved-view validation and ordering, combined filters and export against one shared fixture. Compare results across pages and after edits.

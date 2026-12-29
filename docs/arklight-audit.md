@@ -4,6 +4,15 @@
 
 This review covers all 16 handwritten modules in [assets/browser](../frontend/assets/browser/) at `3af5a48` with ARKlight 0.70.2. It is a source audit, not a completed migration. The 1,357 lines exclude compiled assets and are not a target to cut at the expense of behavior.
 
+## Implemented since the audit
+
+- [Attachment templates](../frontend/components/attachment_view.py) own the filters, empty state, month headings and tiles. FastAPI now supplies `kind` and `previewable` for the library. The browser still groups by local month and fills private links.
+- [Map templates](../frontend/components/map_view.py) own the frame, controls, attribution, picking hint and empty state. Browser code handles map gestures, tiles and geolocation.
+- [View templates](../frontend/components/views.py) cover the Manage heading and both kinds of saved-view rows. The title fallback remains a guarded browser write so examples never overwrite a custom title.
+- [Sidebar templates](../frontend/components/sidebar.py) supply the activity buttons, tag controls and counts. The New badge and missing-memo message are also compiled in Python.
+
+The table below records the original assessment. The remaining migration candidates need behavior checks, especially shared menu dismissal and draft persistence.
+
 ## What already works
 
 - [Home](../frontend/pages/home.py) declares page state and derives a trimmed search term. [Timeline](../frontend/components/timeline.py) uses `Bind.model`, `Show` and native reset and guide actions. Resetting text does not itself refresh the filtered feed.
@@ -43,7 +52,7 @@ These observations come from the installed package’s `arklight/api.py`, `ir/sc
 - `Action.geolocate` supplies coordinates, not a map redraw. A `Dialog` declaration supplies markup, not positioning and focus behavior. No native inline SVG path template was found in this version.
 - A replacement for the API adapter must handle account and revision headers, multipart bodies, 204 responses, errors and stale requests together. A simple request action is insufficient.
 
-## First experiments and stop conditions
+## Migration checks and stop conditions
 
 1. **Attachment controls and map shell.** Keep existing IDs and move markup without changing requests. Run `tests/library.py` and compare keyboard order, empty states and screenshots. Keep SVG and video in Media without rendering them as image thumbnails. The current grouping date is the memo creation date.
 2. **Saved-view title.** Verify create, edit and delayed loading. A click on Pinned should fill a blank title, but selecting Tagged work must not overwrite “Work”. Do not replace the listener until both writes are proven.

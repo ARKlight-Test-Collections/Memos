@@ -1,6 +1,6 @@
-import { $, node, button, status } from "./dom.js";
+import { $, status } from "./dom.js";
 
-export function createTimeline({ state, drawer, render, search, editor, card, pages, calendarPage, selectDraft, clear, filterTag }) {
+export function createTimeline({ state, drawer, render, search, editor, card, clone, pages, calendarPage, selectDraft, clear, filterTag }) {
   $("open-guide").onclick = () => editor.focus();
   $("clear-filters").addEventListener("click", () => requestAnimationFrame(clear));
   const dateKey = time => new Date(time).toDateString();
@@ -22,11 +22,13 @@ export function createTimeline({ state, drawer, render, search, editor, card, pa
     date.setDate(1-month.getDay());
     do {
       const d = dateKey(date), count = counts.get(d) || 0;
-      const cell = button(String(date.getDate()), () => {
+      const cell = clone(".activity-day");
+      cell.textContent = date.getDate();
+      cell.onclick = () => {
         state.day = state.day === d ? "" : d;
         drawer(false);
         render();
-      });
+      };
       cell.title = d + " · " + count + (count === 1 ? " memo" : " memos");
       cell.setAttribute("aria-label",cell.title);
       cell.disabled = !count;
@@ -46,11 +48,15 @@ export function createTimeline({ state, drawer, render, search, editor, card, pa
     $("tags").replaceChildren();
     $("tags-title").hidden = !counts.size;
     for (const [t,count] of state.tagTree ? [...counts].sort() : counts) {
-      const b = button(t, () => {drawer(false); filterTag(t); }, state.tag === t ? "active" : "");
-      b.append(node("small",String(count)));
+      const b = clone(".tag-filter");
+      b.onclick = () => { drawer(false); filterTag(t); };
+      b.classList.toggle("active",state.tag === t);
+      b.textContent = state.tagTree ? t.split("/").pop() : t;
+      const badge = clone(".tag-count");
+      badge.textContent = count;
+      b.append(badge);
       if (state.tagTree) {
         b.style.paddingLeft = 8 + 14 * (t.split("/").length - 1) + "px";
-        b.firstChild.textContent = t.split("/").pop();
         b.title = t;
       }
       $("tags").append(b);
@@ -102,7 +108,7 @@ export function createTimeline({ state, drawer, render, search, editor, card, pa
       a.click();
       setTimeout(()=>URL.revokeObjectURL(a.href),1000);
     };
-    if (state.detail && !list.length) return feed.append(node("p","Memo not found"));
+    if (state.detail && !list.length) return feed.append(clone(".missing-memo"));
     for (const n of visible) feed.append(card(n));
     if (!visible.length) {
       $("empty-home").hidden = !!list.length || state.archived;

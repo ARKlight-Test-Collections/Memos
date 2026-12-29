@@ -1,15 +1,10 @@
 import { $, node, button, status } from "./dom.js";
 
-export function createMap({ api, navigate, render }) {
+export function createMap({ api, navigate, render, clone }) {
   async function mapPage() {
     const {locations} = await api("locations");
     if (location.pathname !== "/map") return;
     drawMap(locations);
-    if (!locations.length && !picking) {
-      const empty = node("div","","map-empty");
-      empty.append(node("strong","No memos with a location yet"), node("span","Add a location to a memo to see it here."));
-      document.querySelector(".memo-map").append(empty);
-    }
   }
   // Static Web Mercator tiles: no library, so the Trusted Types policy stays strict.
   function drawMap(points, zoom, at) {
@@ -17,7 +12,10 @@ export function createMap({ api, navigate, render }) {
       const s = Math.sin(Math.max(-85,Math.min(85,p.latitude))*Math.PI/180);
       return [(p.longitude+180)/360*256*2**z, (.5-Math.log((1+s)/(1-s))/(4*Math.PI))*256*2**z];
     };
-    const box = node("div","","memo-map");
+    const box = clone(".memo-map");
+    const controls = box.querySelector(".map-zoom");
+    if (points.length || picking) box.querySelector(".map-empty").remove();
+    box.querySelector(picking ? ".map-attribution" : ".map-pick-hint").remove();
     $("feed").replaceChildren(box);
     const w = box.clientWidth, h = box.clientHeight;
     const span = (z,i) => { const v = points.map(p=>world(p,z)[i]); return [Math.min(...v),Math.max(...v)]; };
@@ -27,7 +25,7 @@ export function createMap({ api, navigate, render }) {
     }
     const centre = at ? world(at,zoom) : points.length ? [0,1].map(i => (span(zoom,i)[0]+span(zoom,i)[1])/2) : [128*2**zoom,128*2**zoom];
     const left = centre[0]-w/2, top = centre[1]-h/2, count = 2**zoom;
-    const place = (el,x,y) => { el.style.left = x-left+"px"; el.style.top = y-top+"px"; box.append(el); };
+    const place = (el,x,y) => { el.style.left = x-left+"px"; el.style.top = y-top+"px"; box.insertBefore(el,controls); };
     for (let x = Math.floor(left/256); x*256 < left+w; x++)
       for (let y = Math.max(0,Math.floor(top/256)); y < count && y*256 < top+h; y++) {
         const tile = node("img","","map-tile");
@@ -64,14 +62,11 @@ export function createMap({ api, navigate, render }) {
       try { await api("locations/"+id,"PUT",unworld(left+e.clientX-r.left,top+e.clientY-r.top)); status("Location saved"); render(); }
       catch (err) { status(err.message); }
     };
-    const controls = node("div","","map-zoom");
     const here = () => unworld(...centre);
-    controls.append(button("+", () => drawMap(points,Math.min(18,zoom+1),here())),
-      button("−", () => drawMap(points,Math.max(1,zoom-1),here())),
-      button("◎", () => navigator.geolocation.getCurrentPosition(
-        p => drawMap(points,13,p.coords), () => status("Location unavailable"))));
-    controls.lastChild.ariaLabel = "Locate me";
-    box.append(controls, node("small",picking ? "Click the map to set the location" : "© OpenStreetMap contributors","map-credit"));
+    controls.querySelector(".map-zoom-in").onclick = () => drawMap(points,Math.min(18,zoom+1),here());
+    controls.querySelector(".map-zoom-out").onclick = () => drawMap(points,Math.max(1,zoom-1),here());
+    controls.querySelector(".map-locate").onclick = () => navigator.geolocation.getCurrentPosition(
+      p => drawMap(points,13,p.coords), () => status("Location unavailable"));
   }
   let picking = null;
   function locate(n) { picking = n.uid; navigate("/map"); }

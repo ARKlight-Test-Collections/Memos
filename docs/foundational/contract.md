@@ -50,7 +50,7 @@ Use the **returned** revision on the next write. Memo updates, task changes, upl
 ## Other notebook routes
 
 - `GET /api/calendar?today=2026-08-07&period=2024/02/29` returns a calendar model. A year period can include `origin=2024/02/29` to preserve the background day. This endpoint does not return filtered memo counts.
-- `GET /api/attachments` lists owned file metadata; `GET /api/files/{fid}` downloads the bytes.
+- `GET /api/attachments` lists owned file metadata, including `kind` (Media, Audio or Documents) and `previewable` for thumbnail display. These filename-based hints do not validate file contents; `GET /api/files/{fid}` downloads the bytes.
 - `GET /api/locations` lists owned points. `PUT /api/locations/{uid}` accepts latitude and longitude and returns 204. This route checks ownership but does not require `If-Match`.
 - [Saved views](../../backend/userdata.py) use `/api/users/{username}/views` for listing and creation, `/{view_id}` appended for individual operations, and `:reorder` for ordering. Use `validateOnly=true` on creation to check an expression without saving.
 

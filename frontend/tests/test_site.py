@@ -27,6 +27,13 @@ class NotebookBuild(unittest.TestCase):
             for name in ("cal-cell", "cal-num", "cal-preview", "cal-month", "month-name"):
                 self.assertEqual(html.count(f'class="{name}"'), 1)
             self.assertEqual(html.count('class="cal-weekday"'), 7)
+            for name in ("attachment-filters", "attachment-month", "attachment-grid",
+                         "attachment-row", "attachment-preview", "attachment-name",
+                         "memo-map", "map-zoom-in", "map-zoom-out", "map-locate", "map-empty",
+                         "activity-day", "tag-filter", "tag-count", "new-badge", "missing-memo"):
+                self.assertEqual(html.count(f'class="{name}"'), 1, name)
+            for name in ("view-row", "view-open", "view-delete"):
+                self.assertEqual(html.count(f'class="{name}"'), 2, name)
             for target in ("editor", "edit-editor"):
                 self.assertEqual(html.count(f'aria-controls="{target}"'), 6)
             self.assertEqual(html.count('aria-keyshortcuts="Control+K Meta+K"'), 2)

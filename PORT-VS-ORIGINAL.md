@@ -1,6 +1,6 @@
 # Personal notebook: port vs. Memos
 
-Reference: [usememos/memos at d45e355df](https://github.com/usememos/memos/tree/d45e355df). Port checkpoint: `3af5a48`. [Reproduce the comparisons](CONTRIBUTING.md#compare-with-memos).
+Reference: [usememos/memos at d45e355df](https://github.com/usememos/memos/tree/d45e355df). Home comparison: 29 December 2026. [Reproduce the comparisons](CONTRIBUTING.md#compare-with-memos).
 
 The port supports a local private notebook. It is not a drop-in client, database or API replacement. This page separates direct comparisons from port-only checks. See the [work queue](docs/implementation/plan.md) for remaining notebook work and [release scope](docs/proposal/scope.md) for deferred features.
 
@@ -26,21 +26,24 @@ The final [Playwright run](tests/compare_year.py) opened December 2024, selected
 
 One earlier desktop 2025 run differed at 31 rounded-corner pixels by one color level. The check remains strict. The surrounding pages differ, including navigation, account details and calendar controls. A matching picker does not establish page-wide parity.
 
-## Historical baseline: 27 December 2026
+## Home comparison
 
-These images **predate the current navigation and calendar work**. Use them to understand the earlier baseline, not to assess today’s Home layout. A fresh comparison of empty, populated and editing states is pending.
+Fresh accounts, same memo and Chromium build. The upstream tour was skipped. Each pair below links to full-resolution screenshots. Counts include every pixel with any RGB difference, including antialiasing. They describe this fixture, not a percentage of feature parity.
 
-| Viewport | Original | Earlier port |
-| --- | --- | --- |
-| Desktop | [1280 px](docs/comparison/original-1280.png) | [1280 px](docs/comparison/port-1280.png) |
-| Mobile | [375 px](docs/comparison/original-375.png) | [375 px](docs/comparison/port-375.png) |
+| Home state | Desktop (1280 × 810) | Different pixels | Mobile (375 × 810) | Different pixels |
+| --- | --- | ---: | --- | ---: |
+| Empty | [Original](docs/comparison/original-1280-empty.png) · [Port](docs/comparison/port-1280-empty.png) | 20,217 | [Original](docs/comparison/original-375-empty.png) · [Port](docs/comparison/port-375-empty.png) | 20,302 |
+| Writing | [Original](docs/comparison/original-1280-writing.png) · [Port](docs/comparison/port-1280-writing.png) | 20,865 | [Original](docs/comparison/original-375-writing.png) · [Port](docs/comparison/port-375-writing.png) | 20,950 |
+| Saved | [Original](docs/comparison/original-1280.png) · [Port](docs/comparison/port-1280.png) | 22,235 | [Original](docs/comparison/original-375.png) · [Port](docs/comparison/port-375.png) | 20,373 |
+
+The composer and first card align at both widths. Remaining differences include inline tag styling while typing, sidebar icons and avatar, and the mobile header. In the saved mobile pair, 16,834 pixels differ by just one green-channel level. The port still uses a textarea rather than a rich editor.
 
 ### Keyboard save to visible memo
 
 | Viewport | Original median | Port median | Original p95 | Port p95 |
 | --- | ---: | ---: | ---: | ---: |
-| 1280 × 810 | 98.2 ms | 36.9 ms | 130.1 ms | 90.2 ms |
-| 375 × 810 | 96.4 ms | 38.6 ms | 125.0 ms | 87.5 ms |
+| 1280 × 810 | 207.9 ms | 70.6 ms | 373.0 ms | 124.2 ms |
+| 375 × 810 | 224.9 ms | 62.4 ms | 331.8 ms | 113.1 ms |
 
 The [benchmark](tests/compare_checkpoint.py) used Chromium 149.0.7827.55, local servers and disposable SQLite databases. It measured one warm-up and 20 plain-text saves per width, original first, from Ctrl+Enter to a visible matching article. It includes automation and rendering delays.
 

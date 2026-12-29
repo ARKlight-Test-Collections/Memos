@@ -31,15 +31,15 @@ const {mutate, update} = createMutations({
 const {inline, edit, detachEdit, selectDraft, writeDraft} = createEditor({
   state, templates, editor, render, navigate, clear, mutate,
 });
-const {locate, mapPage} = createMap({api, navigate, render});
+const {locate, mapPage} = createMap({api, navigate, render, clone});
 const card = createCards({state, clone, inline, edit, mutate, update, filterTag, locate});
 const calendarPage = createCalendar({state, navigate, render, api, card, selectDraft, clone});
-const {loadViews, viewsPage} = createViews({state, api, navigate, render, clear});
-const attachmentsPage = createAttachments({api, drawer, render});
+const {loadViews, viewsPage} = createViews({state, api, navigate, render, clear, clone});
+const attachmentsPage = createAttachments({api, drawer, render, clone});
 const pages = {"/views":["Views",viewsPage],"/attachments":["Attachments",attachmentsPage],"/map":["Map",mapPage]};
 function render() { return showTimeline(); }
 const showTimeline = createTimeline({
-  state, drawer, render, search, editor, card,
+  state, drawer, render, search, editor, card, clone,
   pages, selectDraft, clear, filterTag, calendarPage,
 });
 

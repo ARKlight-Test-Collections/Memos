@@ -3,6 +3,16 @@
 from components.activity import activity
 
 
+def sidebar_templates():
+    # Button content is text-only at compile time; append the count after cloning.
+    return Container(
+        Button("", type="button", class_name="activity-day"),
+        Button("", type="button", class_name="tag-filter"),
+        Span("", class_name="tag-count"),
+        class_name="sidebar-templates",
+    )
+
+
 def sidebar():
     return Container(
         Container(Button("Home", id="home"),

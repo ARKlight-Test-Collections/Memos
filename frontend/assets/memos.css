@@ -80,7 +80,7 @@ body [hidden],#memo-templates,body:not(.session-ready) :is(#auth,#notebook){disp
 #compose,.add-tool{width:28px;height:28px;background:var(--mu-surface);border:1px solid var(--mu-edge);color:var(--mu-text)}
 .rail-nav{gap:4px;margin:12px 0 8px;padding-bottom:8px;border-bottom:var(--line)}
 .rail-nav button{width:28px;height:28px}
-#views-toggle{--icon:var(--i-library);width:auto;padding:0 6px;gap:6px;font-size:13px;background:var(--soft);color:var(--mu-text)}
+#views-toggle{--icon:var(--i-library);width:auto;padding:0 8px 0 7px;gap:6px;font-size:13px;background:var(--mu-hover);color:var(--mu-text)}
 #find{margin-left:auto}
 #sidebar :is(#prev,#next,#tag-options){width:20px;height:20px;--size:12px;color:var(--mu-text)}
 .month{height:28px;gap:2px;padding:0 4px 0 8px;margin-bottom:8px}
@@ -92,11 +92,11 @@ body [hidden],#memo-templates,body:not(.session-ready) :is(#auth,#notebook){disp
 #activity button:not(:disabled){background:color-mix(in oklab,var(--mu-primary) 30%,transparent);color:var(--mu-text)}
 #activity .today{border:1px solid var(--mu-text);color:var(--mu-text)}
 #activity .selected{outline:2px solid var(--mu-accent)}
-#sidebar .rail-label{font:500 11px/16px var(--mu-font-sans);margin:22px 0 8px}
+#sidebar .rail-label{font:500 11px/16px var(--mu-font-sans);margin:22px 0 8px;padding-inline-start:8px}
 #sidebar #tags-title{margin-top:20px;padding-right:4px}
 #tags button,#storage,#create-view,.flyout button{width:100%;justify-content:flex-start;text-align:left;height:28px;padding:0 9px;font:500 13px/18px var(--mu-font-sans)}
 #tags button::before,#create-view::before{opacity:.65}
-#tags small{margin-left:auto;font:inherit}
+#tags .tag-count{margin-left:auto;font:inherit}
 #tags .active{background:var(--mu-selected)}
 #storage{margin-top:auto}
 #sidebar #storage:before{background:#ef9db7 var(--i-user-round) center 3px/15px no-repeat;mask:none;border-radius:50%;width:18px;height:18px;margin-left:-1px;margin-right:-1px}
@@ -120,7 +120,7 @@ body [hidden],#memo-templates,body:not(.session-ready) :is(#auth,#notebook){disp
 .memo-tools{gap:4px;margin-top:16px}
 .memo-tools button{height:28px;padding:0 12px}
 .memo-tools .add-tool{padding:0}
-.memo-tools .privacy{padding:0 9px;margin-right:auto}
+.memo-tools .privacy{padding:0 11px;margin-right:auto;gap:6px}
 #notebook .save:disabled,#composer:has(textarea:placeholder-shown) .save{background:var(--mu-well);color:var(--mu-text-disabled)}
 .format-tools,.link-panel{position:absolute;bottom:48px;left:12px;display:flex;flex-wrap:wrap;gap:2px;background:var(--mu-surface);box-shadow:0 4px 18px #0002;border:var(--line);padding:4px;border-radius:8px;z-index:2}
 .format-tools:not(.open,.selected,:focus-within),.link-panel[aria-hidden=true]{display:none}
@@ -198,7 +198,7 @@ article:hover .upload,.upload:focus-within{opacity:1}
 .memo-map{position:relative;overflow:hidden;height:70vh;border:var(--line);border-radius:8px}
 .memo-map .map-tile{position:absolute;width:256px;height:256px;max-width:none}
 .memo-map .map-pin{position:absolute;width:16px;height:16px;padding:0;transform:translate(-50%,-50%);border-radius:50%;background:var(--mu-primary);border:2px solid #fff}
-.map-zoom{position:absolute;top:8px;right:8px;display:flex;gap:4px}.map-credit{position:absolute;right:4px;bottom:2px;background:#fffc;color:#222}
+.map-zoom{position:absolute;top:8px;right:8px;display:flex;gap:4px}.map-credit{font-size:smaller;position:absolute;right:4px;bottom:2px;background:#fffc;color:#222}
 #page-nav:empty{display:none}#page-nav button{display:block;width:100%;text-align:left}
 #notebook[data-page=attachments] #sidebar>:not(#page-nav,.rail-top,.rail-nav,#view-menu,#account-menu,#storage),
 #notebook[data-page=map] #sidebar>:is(#tags,#tags-title,.activity){display:none}

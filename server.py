@@ -236,11 +236,24 @@ def locations(db=Depends(connection), user=Depends(current)):
     return {"locations": [dict(row) for row in rows]}
 
 
+def library_entry(row):
+    """Classify for display only; downloads still use the owner-checked file route."""
+    extension = row["filename"].rpartition(".")[2].lower() if "." in row["filename"] else ""
+    previewable = extension in {"png", "jpg", "jpeg", "gif", "webp"}
+    if previewable or extension in {"svg", "mp4", "webm", "mov"}:
+        kind = "Media"
+    elif extension in {"mp3", "wav", "ogg", "m4a", "flac"}:
+        kind = "Audio"
+    else:
+        kind = "Documents"
+    return dict(row, kind=kind, previewable=previewable)
+
+
 @app.get("/api/attachments")
 def attachment_library(db=Depends(connection), user=Depends(current)):
     rows = db.execute("""SELECT id,filename,memo,createTime,length(data) AS size FROM files
                          JOIN memos ON memo=uid WHERE owner=? ORDER BY createTime DESC""", (user["id"],))
-    return {"attachments": [dict(row) for row in rows]}
+    return {"attachments": [library_entry(row) for row in rows]}
 
 
 @app.get("/api/files/{fid}")

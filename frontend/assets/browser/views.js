@@ -1,21 +1,35 @@
-import { $, node, button, status } from "./dom.js";
+import { $, status } from "./dom.js";
 
-export function createViews({ state, api, navigate, render, clear }) {
+export function createViews({ state, api, navigate, render, clear, clone }) {
   $("view-examples").addEventListener("click", event => {
     const example = event.target.closest("button");
     if (example) $("view-title").value ||= example.value;
   });
   const viewsPath = () => "users/" + encodeURIComponent(state.user.username) + "/views";
+  const viewURL = view => "users/"+view.name.slice(6);
+  let editingView = null;
+  function viewRow(view, manage) {
+    const row = clone(manage ? ".view-actions .view-row" : ".view-sidebar .view-row");
+    const open = row.querySelector(".view-open"), remove = row.querySelector(".view-delete");
+    open.textContent = manage && view.icon?.emoji ? view.icon.emoji+" "+view.title : view.title;
+    open.onclick = manage ? () => { editingView = view; render(); } :
+      () => openView(view).catch(e => status(e.message));
+    remove.ariaLabel = "Delete view " + view.title;
+    remove.onclick = async () => {
+      if (!confirm("Delete view “"+view.title+"”?")) return;
+      try {
+        await api(viewURL(view),"DELETE");
+        if (manage) editingView = null;
+        else clear();
+        await loadViews();
+        if (manage) render();
+      } catch (e) { status(e.message); }
+    };
+    return row;
+  }
   async function loadViews() {
     const {memoViews} = await api(viewsPath());
-    $("views").replaceChildren(...memoViews.map(view => {
-      const row = node("div","","view-row");
-      const remove = button("×", () => confirm("Delete view “"+view.title+"”?") &&
-        api("users/"+view.name.slice(6),"DELETE").then(() => { clear(); return loadViews(); }).catch(e => status(e.message)));
-      remove.ariaLabel = "Delete view " + view.title;
-      row.append(button(view.title, () => openView(view).catch(e => status(e.message))), remove);
-      return row;
-    }));
+    $("views").replaceChildren(...memoViews.map(view => viewRow(view,false)));
   }
   async function openView(view) {
     const ids = new Set();
@@ -31,8 +45,6 @@ export function createViews({ state, api, navigate, render, clear }) {
     render();
     $("title").textContent = view.title;
   }
-  let editingView = null;
-  const viewURL = v => "users/"+v.name.slice(6);
   async function viewsPage(feed) {
     // Bind the visible form synchronously; delayed list results must not reset typed fields.
     feed.replaceChildren();
@@ -59,15 +71,10 @@ export function createViews({ state, api, navigate, render, clear }) {
     $("save-view").onclick = () => send(false);
     const {memoViews} = await api(viewsPath());
     if (location.pathname !== "/views" || v !== editingView) return;
-    const manage = node("div","","view-form");
-    manage.append(node("h2","Manage"), ...memoViews.map(view => {
-      const row = node("div","","view-row");
-      row.append(button((view.icon?.emoji||"")+" "+view.title, () => { editingView = view; render(); }),
-        button("Delete", () => confirm("Delete view “"+view.title+"”?") &&
-          api(viewURL(view),"DELETE").then(async () => { editingView = null; await loadViews(); render(); }).catch(e => status(e.message))));
-      return row;
-    }));
-    if (memoViews.length) feed.append(manage);
+    if (!memoViews.length) return;
+    const manage = clone(".view-manager");
+    manage.append(...memoViews.map(view => viewRow(view,true)));
+    feed.append(manage);
   }
   return { loadViews, viewsPage };
 }

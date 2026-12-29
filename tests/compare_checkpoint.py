@@ -28,12 +28,24 @@ def measure(browser, origin, width, upstream):
         else:
             page.locator(".empty").wait_for()
         editor = page.locator("[contenteditable=true]:visible" if upstream else "#editor").first
+        folder = Path(__file__).resolve().parents[1] / "docs" / "comparison"
+        folder.mkdir(exist_ok=True)
+
+        def capture(state=""):
+            page.mouse.move(0, 0)
+            page.evaluate("document.fonts.ready")
+            page.screenshot(path=folder / f"{name}-{width}{state}.png", animations="disabled")
+
+        editor.wait_for()
+        capture("-empty")
         timings = []
         for i in range(21):
             message = f"Notebook entry {i:02d}" if i else "Pack a notebook for the train #travel"
             editor.wait_for()
             editor.focus()
             page.keyboard.insert_text(message)
+            if not i:
+                capture("-writing")
             start = perf_counter()
             page.keyboard.press("Control+Enter")
             page.locator("article").filter(has_text=message).first.wait_for()
@@ -43,9 +55,7 @@ def measure(browser, origin, width, upstream):
             else:
                 page.get_by_text("#travel", exact=True).first.wait_for()
                 page.wait_for_timeout(600)  # settle entrance animations outside the timed samples
-                folder = Path(__file__).resolve().parents[1] / "docs" / "comparison"
-                folder.mkdir(exist_ok=True)
-                page.screenshot(path=folder / f"{name}-{width}.png", animations="disabled")
+                capture()
         print("RESULT", browser.version, name, width, "median", round(median(timings), 1),
               "p95", round(sorted(timings)[18], 1), flush=True)
     finally:

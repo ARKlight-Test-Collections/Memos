@@ -4,6 +4,10 @@
 
 from components.editor import MemoEditor
 from components.calendar_view import calendar_day_template
+from components.attachment_view import attachment_template
+from components.map_view import map_template
+from components.sidebar import sidebar_templates
+from components.views import view_templates
 
 
 def delete_dialog():
@@ -47,9 +51,15 @@ def memo_templates():
     return Container(
         MemoEditor(inline=True),
         calendar_day_template(),
+        attachment_template(),
+        map_template(),
+        view_templates(),
+        sidebar_templates(),
+        Text("Memo not found", class_name="missing-memo"),
         Article(
             Span("", class_name="pinned-mark", role="img", aria_label="Pinned"),
-            Header(Link("", href="/", class_name="timestamp"), action_menu()),
+            Header(Link("", href="/", class_name="timestamp"),
+                   Span("New", class_name="new-badge"), action_menu()),
             Container(class_name="body"),
             Container(class_name="files"),
             Container(

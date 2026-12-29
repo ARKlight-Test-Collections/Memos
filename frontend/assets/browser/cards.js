@@ -125,7 +125,7 @@ export function createCards({ state, clone, inline, edit, mutate, update, filter
     const minutes = Math.floor((Date.now() - n.time) / 60000);
     link.title = new Date(n.time).toLocaleString();
     link.textContent = minutes < 1 ? "now" : minutes < 60 ? minutes + "m" : new Date(n.time).toLocaleDateString();
-    if (n.id === state.newest) link.after(node("span","New","new-badge"));
+    if (n.id !== state.newest) item.querySelector(".new-badge").remove();
     item.querySelector(".pinned-mark").hidden = !n.pinned || state.editing === n.id || (state.archived && !state.detail);
     if (state.editing === n.id) {
       item.querySelector("header").hidden = true;

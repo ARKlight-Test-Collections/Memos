@@ -50,6 +50,27 @@ class Contract(unittest.TestCase):
         self.assertEqual(a.get("/api/memos").status_code, 401)
 
 
+    def test_private_library_metadata(self):
+        owner, other = (TestClient(app, headers={"Origin": "http://testserver"}) for _ in range(2))
+        for client, username in [(owner, "files"), (other, "visitor")]:
+            response = client.post("/api/signup", json={"username": username, "password": "test-password"})
+            self.assertEqual(response.status_code, 200)
+        memo = owner.post("/api/memos", json={"content": "Files"}).json()
+        expected = {
+            "trip.JpEg": ("Media", True), "picture.svg": ("Media", False),
+            "clip.webm": ("Media", False), "audio.MP3": ("Audio", False),
+            "png": ("Documents", False), "draft.png.txt": ("Documents", False),
+        }
+        for filename in expected:
+            upload = owner.post("/api/" + memo["name"] + "/files", files={"file": (filename, b"demo")},
+                                headers={"If-Match": f'"{memo["revision"]}"'})
+            self.assertEqual(upload.status_code, 200)
+            memo = upload.json()
+        files = owner.get("/api/attachments").json()["attachments"]
+        self.assertEqual({f["filename"]: (f["kind"], f["previewable"]) for f in files}, expected)
+        self.assertEqual(other.get("/api/attachments").json()["attachments"], [])
+        self.assertEqual(other.get("/api/files/" + files[0]["id"]).status_code, 404)
+
     def test_views_and_tasks(self):
         client = TestClient(app, headers={"Origin":"http://testserver"})
         self.assertEqual(client.post("/api/signup",json={"username":"tester","password":"test-password"}).status_code,200)
